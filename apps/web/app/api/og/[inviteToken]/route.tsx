@@ -11,10 +11,13 @@ export async function GET(
     const { inviteToken } = await params;
     const cleanToken = inviteToken.split(/[^a-zA-Z0-9]/)[0];
 
+    // Берем данные напрямую через публичный URL или внутренний API
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
     
     const res = await fetch(`${apiUrl}/i/${cleanToken}`, { cache: 'no-store' });
-    if (!res.ok) return new Response('Event not found', { status: 404 });
+    if (!res.ok) {
+      return new Response(`Event not found (API: ${apiUrl})`, { status: 404 });
+    }
 
     const data = await res.json();
     const { event } = data;
@@ -27,14 +30,6 @@ export async function GET(
 
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://bsbt-d92r-y79f.gw-1a.dockhost.net';
 
-    // Скачиваем шрифт с надежного источника с таймаутом/проверкой
-    const fontRes = await fetch('https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5.0.8/files/montserrat-russian-700-normal.woff');
-    if (!fontRes.ok) {
-      throw new Error(`Failed to fetch font: ${fontRes.statusText}`);
-    }
-    const fontData = await fontRes.arrayBuffer();
-
-    // Обработка фоновой картинки (если она относительная, добавляем домен)
     let bgStyle: any = {
       backgroundColor: '#0a0a0a',
       backgroundImage: 'linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%)',
@@ -64,15 +59,15 @@ export async function GET(
             alignItems: 'center', 
             justifyContent: 'center',
             ...bgStyle,
-            fontFamily: 'Montserrat', 
+            fontFamily: 'sans-serif', // Используем системный шрифт, чтобы не качать файлы
             padding: '80px',
           }}
         >
-          {/* Затемнение фона для читаемости */}
+          {/* Затемнение фона */}
           <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0, 0, 0, 0.6)', display: 'flex' }} />
 
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 10, textAlign: 'center' }}>
-            <div style={{ display: 'flex', fontSize: 64, fontWeight: 700, color: 'white', marginBottom: '24px', lineHeight: 1.2, textAlign: 'center' }}>
+            <div style={{ display: 'flex', fontSize: 64, fontWeight: 'bold', color: 'white', marginBottom: '24px', lineHeight: 1.2, textAlign: 'center' }}>
               {title}
             </div>
             <div style={{ display: 'flex', fontSize: 36, color: '#e5e5e5', marginBottom: '12px' }}>
@@ -85,7 +80,7 @@ export async function GET(
             )}
           </div>
 
-          <div style={{ position: 'absolute', bottom: '40px', right: '60px', display: 'flex', fontSize: 32, color: 'rgba(255,255,255,0.7)', fontWeight: 700, zIndex: 10 }}>
+          <div style={{ position: 'absolute', bottom: '40px', right: '60px', display: 'flex', fontSize: 32, color: 'rgba(255,255,255,0.7)', fontWeight: 'bold', zIndex: 10 }}>
             ✨ Зови
           </div>
         </div>
@@ -93,7 +88,7 @@ export async function GET(
       {
         width: 768, 
         height: 1024,
-        fonts: [{ name: 'Montserrat', data: fontData, style: 'normal', weight: 700 }],
+        // Мы убрали массив fonts, теперь Satori использует стандартный системный sans-serif
       }
     );
   } catch (e: any) {
