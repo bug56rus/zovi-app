@@ -50,7 +50,7 @@ export async function GET(
 
     return new ImageResponse(
       (
-        <div
+         <div
           style={{
             height: '100%', 
             width: '100%', 
@@ -59,28 +59,47 @@ export async function GET(
             alignItems: 'center', 
             justifyContent: 'center',
             ...bgStyle,
-            fontFamily: 'sans-serif', // Используем системный шрифт, чтобы не качать файлы
+            fontFamily: 'sans-serif',
             padding: '80px',
           }}
         >
-          {/* Затемнение фона */}
-          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0, 0, 0, 0.6)', display: 'flex' }} />
+          {/* Затемнение убрано, теперь здесь просто прозрачный слой или ничего */}
 
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 10, textAlign: 'center' }}>
-            <div style={{ display: 'flex', fontSize: 64, fontWeight: 'bold', color: 'white', marginBottom: '24px', lineHeight: 1.2, textAlign: 'center' }}>
+            <div style={{ 
+                display: 'flex', 
+                fontSize: 64, 
+                fontWeight: 'bold', 
+                color: 'white', 
+                marginBottom: '24px', 
+                lineHeight: 1.2, 
+                textAlign: 'center',
+                textShadow: '0 2px 10px rgba(0,0,0,0.8)' // Добавили тень для читаемости
+            }}>
               {title}
             </div>
-            <div style={{ display: 'flex', fontSize: 36, color: '#e5e5e5', marginBottom: '12px' }}>
+            <div style={{ 
+                display: 'flex', 
+                fontSize: 36, 
+                color: '#ffffff', 
+                marginBottom: '12px',
+                textShadow: '0 2px 8px rgba(0,0,0,0.8)' 
+            }}>
               {formattedDate}
             </div>
             {location && (
-              <div style={{ display: 'flex', fontSize: 32, color: '#a3a3a3' }}>
+              <div style={{ 
+                  display: 'flex', 
+                  fontSize: 32, 
+                  color: '#ffffff',
+                  textShadow: '0 2px 8px rgba(0,0,0,0.8)'
+              }}>
                 {location}
               </div>
             )}
           </div>
 
-          <div style={{ position: 'absolute', bottom: '40px', right: '60px', display: 'flex', fontSize: 32, color: 'rgba(255,255,255,0.7)', fontWeight: 'bold', zIndex: 10 }}>
+          <div style={{ position: 'absolute', bottom: '40px', right: '60px', display: 'flex', fontSize: 32, color: 'rgba(255,255,255,0.9)', fontWeight: 'bold', zIndex: 10, textShadow: '0 2px 4px rgba(0,0,0,0.8)' }}>
             ✨ Зови
           </div>
         </div>
