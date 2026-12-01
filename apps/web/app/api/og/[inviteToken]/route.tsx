@@ -75,7 +75,7 @@ export async function GET(
         </div>
       ),
       {
-        width: 1200, height: 630,
+        width: 768, height: 1024,
         fonts: [{ name: 'Montserrat', data: fontData, style: 'normal', weight: 700 }],
       }
     );
