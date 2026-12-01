@@ -65,25 +65,25 @@ export async function GET(
         >
           {/* Затемнение убрано, теперь здесь просто прозрачный слой или ничего */}
 
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 10, textAlign: 'center' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 10, textAlign: 'center' }}>
             <div style={{ 
                 display: 'flex', 
                 fontSize: 64, 
                 fontWeight: 'bold', 
-                color: '#000000', 
+                color: '#000000', // Черный цвет
                 marginBottom: '24px', 
                 lineHeight: 1.2, 
                 textAlign: 'center',
-                textShadow: '0 2px 10px rgba(0,0,0,0.8)' // Добавили тень для читаемости
+                textShadow: '0 0 8px rgba(255,255,255,0.8)' // Белая тень вокруг черного текста
             }}>
               {title}
             </div>
             <div style={{ 
                 display: 'flex', 
                 fontSize: 36, 
-                color: '#000000', 
+                color: '#000000', // Черный цвет
                 marginBottom: '12px',
-                textShadow: '0 2px 8px rgba(0,0,0,0.8)' 
+                textShadow: '0 0 6px rgba(255,255,255,0.8)' 
             }}>
               {formattedDate}
             </div>
@@ -91,15 +91,15 @@ export async function GET(
               <div style={{ 
                   display: 'flex', 
                   fontSize: 32, 
-                  color: '#000000',
-                  textShadow: '0 2px 8px rgba(0,0,0,0.8)'
+                  color: '#000000', // Черный цвет
+                  textShadow: '0 0 6px rgba(255,255,255,0.8)'
               }}>
                 {location}
               </div>
             )}
           </div>
 
-          <div style={{ position: 'absolute', bottom: '40px', right: '60px', display: 'flex', fontSize: 32, color: 'rgba(255,255,255,0.9)', fontWeight: 'bold', zIndex: 10, textShadow: '0 2px 4px rgba(0,0,0,0.8)' }}>
+          <div style={{ position: 'absolute', bottom: '40px', right: '60px', display: 'flex', fontSize: 32, color: '#000000', fontWeight: 'bold', zIndex: 10, textShadow: '0 0 4px rgba(255,255,255,0.8)' }}>
             ✨ Зови
           </div>
         </div>
