@@ -81,7 +81,7 @@ export async function GET(
             <div style={{ 
                 display: 'flex', 
                 fontSize: 36, 
-                color: '#ffffff', 
+                color: '#000000', 
                 marginBottom: '12px',
                 textShadow: '0 2px 8px rgba(0,0,0,0.8)' 
             }}>
