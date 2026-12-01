@@ -70,7 +70,7 @@ export async function GET(
                 display: 'flex', 
                 fontSize: 64, 
                 fontWeight: 'bold', 
-                color: 'white', 
+                color: '#000000', 
                 marginBottom: '24px', 
                 lineHeight: 1.2, 
                 textAlign: 'center',
