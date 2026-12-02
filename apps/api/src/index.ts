@@ -1,5 +1,5 @@
 import * as dotenv from 'dotenv';
-dotenv.config(); // 👈 ДОЛЖЕН БЫТЬ ПЕРВЫМ СТРОЧКОЙ ДО ЛЮБЫХ ИМПОРТОВ DB!
+dotenv.config(); // Загружаем .env в самом начале
 
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
@@ -8,14 +8,11 @@ import { db, events, invites } from '@code/db';
 import { eq, and } from 'drizzle-orm';
 import crypto from 'crypto';
 
-dotenv.config();
-
 const app = Fastify({ logger: true });
 
-// Настройка CORS
-// Настройка CORS
+// Разрешаем запросы с локального фронтенда
 app.register(cors, { 
-  origin: ['http://localhost:3001', process.env.CORS_ORIGIN || ''], // Разрешаем локалхост и переменную окружения
+  origin: ['http://localhost:3001', 'http://127.0.0.1:3001'], 
   credentials: true 
 });
 app.register(cookie);
@@ -25,35 +22,39 @@ const generateToken = () => crypto.randomBytes(4).toString('hex');
 // 1. Проверка здоровья API
 app.get('/health', async () => ({ status: 'ok', message: 'API is running' }));
 
-// 2. Создание события (без авторизации)
+// 2. Создание события
 app.post('/events', async (request, reply) => {
-  const { title, dateTime, location, description, templateId, showGuests, coverImage, coverPosition, textColor, fontFamily, textX, textY } = request.body as any;
-  
-  if (!title || !dateTime) return reply.status(400).send({ error: 'title и dateTime обязательны' });
+  try {
+    const { title, dateTime, location, description, templateId, showGuests, coverImage, coverPosition, textColor, fontFamily, textX, textY } = request.body as any;
+    
+    if (!title || !dateTime) return reply.status(400).send({ error: 'title и dateTime обязательны' });
 
-  const adminToken = crypto.randomUUID();
-  const publicToken = generateToken();
+    const adminToken = crypto.randomUUID();
+    const publicToken = generateToken();
 
-  const [newEvent] = await db.insert(events).values({
-    id: crypto.randomUUID(),
-    adminToken,
-    publicToken,
-    title,
-    dateTime: new Date(dateTime),
-    location,
-    description,
-    templateId: templateId || 'classic',
-    showGuests: showGuests ?? true,
-    coverImage: coverImage || null,
-    coverPosition: coverPosition || 'center',
-    textColor: textColor || '#000000',
-    fontFamily: fontFamily || 'Great Vibes',
-    // 👇 ОКРУГЛЯЕМ ЗНАЧЕНИЯ ДО ЦЕЛЫХ ЧИСЕЛ
-    textX: textX !== undefined ? Math.round(Number(textX)) : 50,
-    textY: textY !== undefined ? Math.round(Number(textY)) : 50,
-  }).returning();
+    const [newEvent] = await db.insert(events).values({
+      id: crypto.randomUUID(),
+      adminToken,
+      publicToken,
+      title,
+      dateTime: new Date(dateTime),
+      location: location || null,
+      description: description || null,
+      templateId: templateId || 'classic',
+      showGuests: showGuests ?? true,
+      coverImage: coverImage || null,
+      coverPosition: coverPosition || 'center',
+      textColor: textColor || '#000000',
+      fontFamily: fontFamily || 'Great Vibes',
+      textX: textX !== undefined ? Math.round(Number(textX)) : 50,
+      textY: textY !== undefined ? Math.round(Number(textY)) : 50,
+    }).returning();
 
-  return { event: newEvent, adminToken, publicToken };
+    return { event: newEvent, adminToken, publicToken };
+  } catch (error) {
+    app.log.error(error); // Выведет ошибку в терминал
+    return reply.status(500).send({ error: 'Ошибка при создании события' });
+  }
 });
 
 // 3. Получение данных события для панели администратора
@@ -102,7 +103,6 @@ app.patch('/events/:eventId', async (request, reply) => {
     coverPosition: coverPosition !== undefined ? coverPosition : event.coverPosition,
     textColor: textColor !== undefined ? textColor : event.textColor,
     fontFamily: fontFamily !== undefined ? fontFamily : event.fontFamily,
-    // 👇 ОКРУГЛЯЕМ ЗНАЧЕНИЯ ДО ЦЕЛЫХ ЧИСЕЛ
     textX: textX !== undefined ? Math.round(Number(textX)) : event.textX,
     textY: textY !== undefined ? Math.round(Number(textY)) : event.textY,
   }).where(eq(events.id, eventId)).returning();
@@ -165,18 +165,11 @@ app.get('/i/:inviteToken', async (request, reply) => {
 
   return {
     event: { 
-      title: event.title, 
-      dateTime: event.dateTime, 
-      location: event.location, 
-      description: event.description, 
-      templateId: event.templateId, 
-      showGuests: event.showGuests,
-      coverImage: event.coverImage,
-      coverPosition: event.coverPosition,
-      textColor: event.textColor,
-      fontFamily: event.fontFamily,
-      textX: event.textX, 
-      textY: event.textY  
+      title: event.title, dateTime: event.dateTime, location: event.location, 
+      description: event.description, templateId: event.templateId, 
+      showGuests: event.showGuests, coverImage: event.coverImage,
+      coverPosition: event.coverPosition, textColor: event.textColor, 
+      fontFamily: event.fontFamily, textX: event.textX, textY: event.textY  
     },
     currentGuestStatus: invite.status,
     guests
