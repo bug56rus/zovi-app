@@ -13,8 +13,9 @@ dotenv.config();
 const app = Fastify({ logger: true });
 
 // Настройка CORS
+// Настройка CORS
 app.register(cors, { 
-  origin: 'https://bsbt-d92r-y79f.gw-1a.dockhost.net', // Ваш публичный домен сайта
+  origin: ['http://localhost:3001', process.env.CORS_ORIGIN || ''], // Разрешаем локалхост и переменную окружения
   credentials: true 
 });
 app.register(cookie);
