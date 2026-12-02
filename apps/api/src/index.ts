@@ -1,7 +1,9 @@
+import * as dotenv from 'dotenv';
+dotenv.config(); // 👈 ДОЛЖЕН БЫТЬ ПЕРВЫМ СТРОЧКОЙ ДО ЛЮБЫХ ИМПОРТОВ DB!
+
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
-import * as dotenv from 'dotenv';
 import { db, events, invites } from '@code/db';
 import { eq, and } from 'drizzle-orm';
 import crypto from 'crypto';
