@@ -15,7 +15,8 @@ app.register(cors, {
   origin: [
     'http://localhost:3001', 
     'http://127.0.0.1:3001', 
-    'https://npx-layero-latest-deploy-root-apps-web.layero.app' // Ваш продакшн-домен на Layero
+    'https://npx-layero-latest-deploy-root-apps-web.layero.app', // Старый адрес Layero
+    'https://zovi-app.bug56rus.workers.dev' // 👈 НОВЫЙ АДРЕС CLOUDFLARE
   ], 
   credentials: true 
 });
