@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'standalone',
+  output: 'standalone', // 👈 ЭТО ОЧЕНЬ ВАЖНО ДЛЯ ДЕПЛОЯ
 };
 
 export default nextConfig;
