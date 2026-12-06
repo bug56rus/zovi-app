@@ -14,7 +14,7 @@ type Props = {
   params: Promise<{ inviteToken: string }>
 };
 
-// Генерация мета-тегов для превью в мессенджерах
+// Генерация мета-тегов (ТЕПЕРЬ СО СТАТИЧНОЙ ОБЛОЖКОЙ)
 export async function generateMetadata(
   { params }: Props,
   parent: ResolvingMetadata
@@ -29,8 +29,10 @@ export async function generateMetadata(
   const formattedDate = new Date(event.dateTime).toLocaleString('ru-RU');
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://bsbt-d92r-y79f.gw-1a.dockhost.net';
   
-  // 👇 Ссылка на эндпоинт динамической генерации картинки
-  const ogImageUrl = `${baseUrl}/api/og/${cleanToken}`;
+  // 👇 ИСПОЛЬЗУЕМ СТАТИЧНУЮ ОБЛОЖКУ СОБЫТИЯ ВМЕСТО ДИНАМИЧЕСКОЙ ГЕНЕРАЦИИ
+  const ogImageUrl = event.coverImage 
+    ? `${baseUrl}${event.coverImage}` 
+    : `${baseUrl}/og-image.png`;
 
   return {
     title: `${event.title} — Приглашение | Зови`,
@@ -43,8 +45,8 @@ export async function generateMetadata(
       images: [
         {
           url: ogImageUrl,
-          width: 768,
-          height: 1024,
+          width: 1200,
+          height: 630,
           alt: event.title,
         },
       ],
@@ -92,19 +94,35 @@ export default async function InvitePage({ params }: Props) {
   return (
     <main className={`min-h-[100dvh] flex flex-col items-center justify-center p-4 font-sans ${theme.bg}`}>
       
-      {/* КАРТОЧКА ОТКРЫТКИ (3:4) */}
-      <div style={{ containerType: 'inline-size' }} className="relative w-full max-w-md aspect-[3/4] rounded-3xl overflow-hidden shadow-2xl border border-black/10">
+      {/* КАРТОЧКА ОТКРЫТКИ (Строго 3:4) */}
+      <div 
+        style={{ containerType: 'inline-size' }} 
+        className="relative w-full max-w-md aspect-[3/4] rounded-3xl overflow-hidden shadow-2xl border border-black/10"
+      >
         {event.coverImage && (
           <img src={event.coverImage} alt={event.title} className="absolute inset-0 w-full h-full object-cover" />
         )}
 
-        <div className="absolute flex flex-col w-[85%]" style={{ left: `${event.textX ?? 50}%`, top: `${event.textY ?? 50}%`, transform: 'translate(-50%, -50%)', fontFamily: currentFont }}>
-          <h1 className="text-[8cqw] font-bold mb-[1.5cqw] tracking-tight drop-shadow-lg text-center leading-tight" style={{ color: event.textColor || '#000000' }}>
+        <div 
+          className="absolute flex flex-col w-[85%]" 
+          style={{ 
+            left: `${event.textX ?? 50}%`, 
+            top: `${event.textY ?? 50}%`, 
+            transform: 'translate(-50%, -50%)', 
+            fontFamily: currentFont 
+          }}
+        >
+          <h1 
+            className="text-[8cqw] font-bold mb-[1.5cqw] tracking-tight drop-shadow-lg text-center leading-tight" 
+            style={{ color: event.textColor || '#000000' }}
+          >
             {event.title}
           </h1>
           
-          <div className="space-y-[1.5cqw] text-[7cqw] font-medium drop-shadow-md text-center" style={{ color: event.textColor || '#000000', opacity: 0.95 }}>
-            {/* Убран эмодзи календаря 📅 */}
+          <div 
+            className="space-y-[1.5cqw] text-[7cqw] font-medium drop-shadow-md text-center" 
+            style={{ color: event.textColor || '#000000', opacity: 0.95 }}
+          >
             <p>{new Date(event.dateTime).toLocaleString('ru-RU')}</p>
             {event.location && <p>📍 {event.location}</p>}
             {event.description && <p className="mt-[1.5cqw] text-[6cqw] opacity-90 leading-tight">{event.description}</p>}
