@@ -10,24 +10,13 @@ import crypto from 'crypto';
 
 const app = Fastify({ logger: true });
 
-// 👇 БЕЗОПАСНАЯ НАСТРОЙКА CORS (функция вместо списка)
+// 👇 НАСТРОЙКА CORS (массив разрешенных доменов)
 app.register(cors, { 
-  origin: (origin, cb) => {
-    // Разрешаем запросы без origin (Postman, curl)
-    if (!origin) {
-      return cb(null, true);
-    }
-    // Разрешаем локальную разработку
-    if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
-      return cb(null, true);
-    }
-    // Разрешаем ваш продакшн-домен на Layero
-    if (origin === 'https://npx-layero-latest-deploy-root-apps-web.layero.app') {
-      return cb(null, true);
-    }
-    // Всё остальное блокируем
-    cb(new Error('Not allowed by CORS'));
-  },
+  origin: [
+    'http://localhost:3001', 
+    'http://127.0.0.1:3001', 
+    'https://npx-layero-latest-deploy-root-apps-web.layero.app' // Ваш продакшн-домен на Layero
+  ], 
   credentials: true 
 });
 app.register(cookie);
