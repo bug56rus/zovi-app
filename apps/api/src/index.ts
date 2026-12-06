@@ -1,5 +1,5 @@
 import * as dotenv from 'dotenv';
-dotenv.config(); // Загружаем .env в самом начале
+dotenv.config(); // 👈 Загружаем .env до любых импортов БД
 
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
@@ -10,9 +10,24 @@ import crypto from 'crypto';
 
 const app = Fastify({ logger: true });
 
-// Разрешаем запросы с локального фронтенда
+// 👇 БЕЗОПАСНАЯ НАСТРОЙКА CORS (функция вместо списка)
 app.register(cors, { 
-  origin: ['http://localhost:3001', 'http://127.0.0.1:3001'], 
+  origin: (origin, cb) => {
+    // Разрешаем запросы без origin (Postman, curl)
+    if (!origin) {
+      return cb(null, true);
+    }
+    // Разрешаем локальную разработку
+    if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
+      return cb(null, true);
+    }
+    // Разрешаем ваш продакшн-домен на Layero
+    if (origin === 'https://npx-layero-latest-deploy-root-apps-web.layero.app') {
+      return cb(null, true);
+    }
+    // Всё остальное блокируем
+    cb(new Error('Not allowed by CORS'));
+  },
   credentials: true 
 });
 app.register(cookie);
@@ -22,7 +37,7 @@ const generateToken = () => crypto.randomBytes(4).toString('hex');
 // 1. Проверка здоровья API
 app.get('/health', async () => ({ status: 'ok', message: 'API is running' }));
 
-// 2. Создание события
+// 2. Создание события (без авторизации)
 app.post('/events', async (request, reply) => {
   try {
     const { title, dateTime, location, description, templateId, showGuests, coverImage, coverPosition, textColor, fontFamily, textX, textY } = request.body as any;
@@ -46,13 +61,14 @@ app.post('/events', async (request, reply) => {
       coverPosition: coverPosition || 'center',
       textColor: textColor || '#000000',
       fontFamily: fontFamily || 'Great Vibes',
+      // Округляем значения до целых чисел (PostgreSQL INTEGER)
       textX: textX !== undefined ? Math.round(Number(textX)) : 50,
       textY: textY !== undefined ? Math.round(Number(textY)) : 50,
     }).returning();
 
     return { event: newEvent, adminToken, publicToken };
   } catch (error) {
-    app.log.error(error); // Выведет ошибку в терминал
+    app.log.error(error);
     return reply.status(500).send({ error: 'Ошибка при создании события' });
   }
 });
@@ -103,6 +119,7 @@ app.patch('/events/:eventId', async (request, reply) => {
     coverPosition: coverPosition !== undefined ? coverPosition : event.coverPosition,
     textColor: textColor !== undefined ? textColor : event.textColor,
     fontFamily: fontFamily !== undefined ? fontFamily : event.fontFamily,
+    // Округляем значения до целых чисел
     textX: textX !== undefined ? Math.round(Number(textX)) : event.textX,
     textY: textY !== undefined ? Math.round(Number(textY)) : event.textY,
   }).where(eq(events.id, eventId)).returning();
@@ -165,11 +182,18 @@ app.get('/i/:inviteToken', async (request, reply) => {
 
   return {
     event: { 
-      title: event.title, dateTime: event.dateTime, location: event.location, 
-      description: event.description, templateId: event.templateId, 
-      showGuests: event.showGuests, coverImage: event.coverImage,
-      coverPosition: event.coverPosition, textColor: event.textColor, 
-      fontFamily: event.fontFamily, textX: event.textX, textY: event.textY  
+      title: event.title, 
+      dateTime: event.dateTime, 
+      location: event.location, 
+      description: event.description, 
+      templateId: event.templateId, 
+      showGuests: event.showGuests,
+      coverImage: event.coverImage,
+      coverPosition: event.coverPosition,
+      textColor: event.textColor,
+      fontFamily: event.fontFamily,
+      textX: event.textX, 
+      textY: event.textY  
     },
     currentGuestStatus: invite.status,
     guests
@@ -182,7 +206,9 @@ app.post('/i/:inviteToken/rsvp', async (request, reply) => {
   const { status } = request.body as { status: 'going' | 'maybe' | 'not_going' };
   const cookieToken = request.cookies.guest_magic_token;
 
-  if (!['going', 'maybe', 'not_going'].includes(status)) return reply.status(400).send({ error: 'Неверный статус' });
+  if (!['going', 'maybe', 'not_going'].includes(status)) {
+    return reply.status(400).send({ error: 'Неверный статус' });
+  }
 
   const invite = await db.query.invites.findFirst({ where: eq(invites.inviteToken, inviteToken) });
   if (!invite) return reply.status(404).send({ error: 'Приглашение не найдено' });
