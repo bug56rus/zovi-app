@@ -1,5 +1,17 @@
-import { pgTable, text, uuid, boolean, timestamp, index, uniqueIndex, check, integer } from 'drizzle-orm/pg-core';
+import {
+  pgTable,
+  text,
+  uuid,
+  boolean,
+  timestamp,
+  index,
+  uniqueIndex,
+  check,
+  integer,
+  jsonb,
+} from 'drizzle-orm/pg-core';
 import { sql, InferSelectModel, InferInsertModel } from 'drizzle-orm';
+import { emptyContent, type EventContent } from './types/content';
 
 export const events = pgTable('events', {
   id: uuid('id').primaryKey(),
@@ -12,16 +24,24 @@ export const events = pgTable('events', {
   templateId: text('template_id').notNull().default('classic'),
   showGuests: boolean('show_guests').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  
+
   // Поля для оформления
   coverImage: text('cover_image'),
   coverPosition: text('cover_position').default('center'),
   textColor: text('text_color').default('#ffffff'),
-  fontFamily: text('font_family').default('Great Vibes'), // 👈 ИЗМЕНЕНО
-  
-  // 👇 НОВЫЕ ПОЛЯ ДЛЯ СВОБОДНОГО ПЕРЕТАСКИВАНИЯ (X и Y в процентах)
+  fontFamily: text('font_family').default('Great Vibes'),
+
+  // Свободное перетаскивание текста (X и Y в целых процентах).
+  // INTEGER: на стороне API обязательно Math.round(), иначе ошибка 22P02.
   textX: integer('text_x').default(50),
   textY: integer('text_y').default(50),
+
+  // Контент приглашения-сайта: секции, площадка, тайминг, анкета, музыка.
+  // Nullable: у событий, созданных до этой миграции, здесь NULL.
+  // Читать только через normalizeContent() — он вернёт полный дефолт.
+  content: jsonb('content')
+    .$type<EventContent>()
+    .$defaultFn(() => emptyContent()),
 });
 
 export const invites = pgTable('invites', {
