@@ -1,10 +1,30 @@
+# Dependencies
 node_modules/
+
+# Environment files — secrets must never enter git.
+# .env.example is a template and IS committed.
 .env
+.env.*
+!.env.example
+
+# Build output
 dist/
 .next/
 .expo/
-.env
-.env.local
+out/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Temporary smoke tests used during development
+smoke-*.ts
+smoke-*.tsx
+
+# Database dumps — never commit real data
+*.dump
 
 # macOS
 .DS_Store

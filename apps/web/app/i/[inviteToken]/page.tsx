@@ -1,4 +1,3 @@
-import RsvpButtons from './RsvpButtons';
 import type { Metadata, ResolvingMetadata } from 'next';
 import InviteCard from '../../components/InviteCard';
 import {
@@ -7,11 +6,12 @@ import {
   VenueSection,
   OutroSection,
   SectionDivider,
-  SectionShell,
 } from '../../components/invite/StaticSections';
 import CountdownSection from '../../components/invite/Countdown';
 import ScrollNav, { type NavSection } from '../../components/invite/ScrollNav';
 import { resolveTheme, resolveFont, nonEmptyString } from '../../lib/invite-ui';
+import { pageStyle } from '../../lib/invite-page-style';
+import RsvpSection, { type RsvpGuest } from './RsvpSection';
 
 interface InviteEvent {
   title: string;
@@ -27,13 +27,9 @@ interface InviteEvent {
   textY?: number | null;
 }
 
-interface InviteGuest {
-  status?: string | null;
-}
-
 interface InvitePayload {
   event: InviteEvent;
-  guests: InviteGuest[];
+  guests: RsvpGuest[];
   currentGuestStatus?: string | null;
 }
 
@@ -69,7 +65,7 @@ export async function generateMetadata(
     description: `${formattedDate}${event.location ? ` · ${event.location}` : ''}. Подтвердите участие!`,
     openGraph: {
       title: event.title,
-      description: `Приглашение на мероприятие. Ждем вас!`,
+      description: 'Приглашение на мероприятие. Ждем вас!',
       type: 'website',
       siteName: 'Зови',
       images: [{ url: ogImageUrl, width: 768, height: 1024, alt: event.title }],
@@ -77,26 +73,11 @@ export async function generateMetadata(
     twitter: {
       card: 'summary_large_image',
       title: event.title,
-      description: `Приглашение на мероприятие. Ждем вас!`,
+      description: 'Приглашение на мероприятие. Ждем вас!',
       images: [ogImageUrl],
     },
   };
 }
-
-const SCROLLBAR: Record<string, { track: string; thumb: string; hover: string }> = {
-  classic: { track: '#0a0a0a', thumb: '#3d3d3d', hover: '#5f5f5f' },
-  light: { track: '#f3f4f6', thumb: '#c3c8cf', hover: '#98a0aa' },
-  kids: { track: '#fef08a', thumb: '#a5b4fc', hover: '#6366f1' },
-};
-
-const GLOW: Record<string, string> = {
-  classic:
-    'radial-gradient(60% 40% at 15% 8%, rgba(255,255,255,0.07), transparent 70%), radial-gradient(50% 35% at 85% 30%, rgba(148,163,184,0.10), transparent 70%)',
-  light:
-    'radial-gradient(60% 40% at 12% 6%, rgba(99,102,241,0.10), transparent 70%), radial-gradient(50% 35% at 88% 26%, rgba(236,72,153,0.08), transparent 70%)',
-  kids:
-    'radial-gradient(60% 40% at 18% 8%, rgba(99,102,241,0.16), transparent 70%), radial-gradient(55% 38% at 84% 28%, rgba(244,114,182,0.16), transparent 70%)',
-};
 
 export default async function InvitePage({ params }: Props) {
   const { inviteToken } = await params;
@@ -116,9 +97,7 @@ export default async function InvitePage({ params }: Props) {
   const { event, guests } = data;
   const theme = resolveTheme(event.templateId);
   const font = resolveFont(event.fontFamily);
-  const templateKey = typeof event.templateId === 'string' ? event.templateId : 'kids';
-  const bar = SCROLLBAR[templateKey] ?? SCROLLBAR.kids;
-  const glow = GLOW[templateKey] ?? GLOW.kids;
+  const style = pageStyle(event.templateId);
 
   const greeting = nonEmptyString(event.description);
   const venue = nonEmptyString(event.location);
@@ -134,33 +113,15 @@ export default async function InvitePage({ params }: Props) {
     { id: 'outro', label: 'Финал' },
   ];
 
-  const css = `
-    html { scroll-behavior: smooth; }
-    body { scrollbar-width: thin; scrollbar-color: ${bar.thumb} ${bar.track}; }
-    body::-webkit-scrollbar { width: 10px; }
-    body::-webkit-scrollbar-track { background: ${bar.track}; }
-    body::-webkit-scrollbar-thumb { background: ${bar.thumb}; border-radius: 999px; border: 2px solid ${bar.track}; }
-    body::-webkit-scrollbar-thumb:hover { background: ${bar.hover}; }
-    .zovi-nav-scroll { scrollbar-width: none; }
-    .zovi-nav-scroll::-webkit-scrollbar { height: 0; width: 0; }
-    section[id] { scroll-margin-top: 76px; }
-    @keyframes zovi-rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
-    .zovi-rise { animation: zovi-rise 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      .zovi-rise { animation: none; }
-    }
-  `;
-
   let step = 0;
   const delay = () => ({ animationDelay: `${Math.min(step++, 6) * 90}ms` });
 
   return (
     <main className={`relative min-h-[100dvh] font-sans ${theme.page}`}>
-      <style dangerouslySetInnerHTML={{ __html: css }} />
+      <style dangerouslySetInnerHTML={{ __html: style.css }} />
       <div
         className="pointer-events-none fixed inset-0 z-0"
-        style={{ backgroundImage: glow }}
+        style={{ backgroundImage: style.glow }}
         aria-hidden="true"
       />
 
@@ -215,34 +176,15 @@ export default async function InvitePage({ params }: Props) {
 
         <SectionDivider theme={theme} />
         <div className="zovi-rise" style={delay()}>
-          <SectionShell id="rsvp" kicker="Ваш ответ" title="Подтвердите участие" theme={theme} font={font}>
-            <div className={`rounded-3xl p-6 backdrop-blur-xl shadow-xl ${theme.sheet}`}>
-              <RsvpButtons
-                inviteToken={cleanToken}
-                currentStatus={data.currentGuestStatus}
-                templateId={event.templateId}
-              />
-
-              {event.showGuests ? (
-                <div className={`mt-7 pt-6 border-t ${theme.border}`}>
-                  <h3 className={`text-xs font-semibold mb-4 uppercase tracking-[0.2em] text-center ${theme.muted}`}>
-                    Уже ответили ({guestList.length})
-                  </h3>
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {guestList.map((g, i) => (
-                      <div
-                        key={i}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 ${theme.accentSoft}`}
-                      >
-                        <span>{g.status === 'going' ? '✅' : g.status === 'maybe' ? '🤔' : '❌'}</span>
-                        <span>Гость {i + 1}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </SectionShell>
+          <RsvpSection
+            inviteToken={cleanToken}
+            currentStatus={data.currentGuestStatus ?? undefined}
+            templateId={event.templateId ?? undefined}
+            showGuests={event.showGuests === true}
+            guests={guestList}
+            theme={theme}
+            font={font}
+          />
         </div>
 
         <SectionDivider theme={theme} />
