@@ -8,8 +8,10 @@ import {
   uniqueIndex,
   check,
   integer,
+  jsonb,
 } from 'drizzle-orm/pg-core';
 import { sql, InferSelectModel, InferInsertModel } from 'drizzle-orm';
+import { emptyContent, type EventContent } from './types/content';
 
 export const events = pgTable('events', {
   id: uuid('id').primaryKey(),
@@ -34,10 +36,13 @@ export const events = pgTable('events', {
   textX: integer('text_x').default(50),
   textY: integer('text_y').default(50),
 
-  // ВРЕМЕННО ОТКЛЮЧЕНО: колонка content есть в локальной БД, но ещё не применена
-  // в боевой. Вернуть после миграции прода. НЕ запускать drizzle-kit generate,
-  // пока колонка закомментирована — он сгенерирует DROP COLUMN.
-  // content: jsonb('content').$type<EventContent>().$defaultFn(() => emptyContent()),
+  // Контент приглашения-сайта: секции, площадка, тайминг, анкета, музыка.
+  // Колонку создаёт миграция 0006 при старте контейнера (см. apps/api/Dockerfile).
+  // Nullable: у событий, созданных до миграции, здесь NULL.
+  // Читать только через normalizeContent() — он вернёт полный дефолт.
+  content: jsonb('content')
+    .$type<EventContent>()
+    .$defaultFn(() => emptyContent()),
 });
 
 export const invites = pgTable('invites', {
