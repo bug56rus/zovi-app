@@ -3,10 +3,11 @@
  *
  * PURITY / HYDRATION
  * ------------------
- * Every function here is deterministic. Calendar math uses UTC getters so the
- * server and the browser produce identical grids regardless of timezone.
- * Nothing in this file calls Date.now() implicitly: countdown takes `nowMs`
- * as an explicit argument. This keeps React hydration stable.
+ * Every function here is deterministic. All calendar math goes through
+ * zonedParts(), which extracts numeric date components in the event timezone.
+ * Russian month and weekday names come from our own arrays, never from ICU,
+ * so Node and Safari always produce identical strings.
+ * Nothing calls Date.now() implicitly: countdown takes `nowMs` explicitly.
  */
 
 export interface ThemeTokens {
@@ -89,12 +90,16 @@ export function resolveFont(fontFamily: unknown): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* Date formatting (fixed timezone -> identical on server and client)  */
+/* Timezone-aware date parts                                           */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Single source of truth for "which day is the event".
+ * Change this only together with a decision about event timezones.
+ */
 export const EVENT_TIMEZONE = 'Europe/Moscow';
 
-const MONTHS_GENITIVE = [
+export const MONTHS_GENITIVE = [
   'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
   'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
 ];
@@ -106,6 +111,20 @@ export const MONTHS_NOMINATIVE = [
 
 /** Monday-first, as used in Russian calendars. */
 export const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+export const WEEKDAYS_LONG = [
+  'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье',
+];
+
+export interface ZonedParts {
+  year: number;
+  /** 1..12 */
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  /** 0 = Monday */
+  weekdayIndex: number;
+}
 
 function toDate(value: unknown): Date | null {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
@@ -113,37 +132,74 @@ function toDate(value: unknown): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** "24 декабря 2026" */
+/**
+ * en-GB is used on purpose: it yields plain numeric components.
+ * We never read localized names from ICU, so output cannot drift between
+ * Node's ICU and the browser's ICU.
+ */
+const ZONED_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  timeZone: EVENT_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+export function zonedParts(value: unknown): ZonedParts | null {
+  const date = toDate(value);
+  if (!date) return null;
+
+  const raw: Record<string, string> = {};
+  for (const part of ZONED_FORMATTER.formatToParts(date)) {
+    if (part.type !== 'literal') raw[part.type] = part.value;
+  }
+
+  const year = Number(raw.year);
+  const month = Number(raw.month);
+  const day = Number(raw.day);
+  // Some ICU versions render midnight as hour "24".
+  const hour = Number(raw.hour === '24' ? '0' : raw.hour);
+  const minute = Number(raw.minute);
+
+  if (![year, month, day, hour, minute].every((n) => Number.isFinite(n))) return null;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const weekdayIndex = (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
+  return { year, month, day, hour, minute, weekdayIndex };
+}
+
+function pad2(value: number): string {
+  return value < 10 ? `0${value}` : String(value);
+}
+
+/** "24 декабря 2026" — no "г." suffix, stable across runtimes. */
 export function formatEventDate(value: unknown): string {
-  const date = toDate(value);
-  if (!date) return 'Дата уточняется';
-  return new Intl.DateTimeFormat('ru-RU', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: EVENT_TIMEZONE,
-  }).format(date);
+  const parts = zonedParts(value);
+  if (!parts) return 'Дата уточняется';
+  return `${parts.day} ${MONTHS_GENITIVE[parts.month - 1]} ${parts.year}`;
 }
 
-/** "15:00" */
+/** "18:00" */
 export function formatEventTime(value: unknown): string {
-  const date = toDate(value);
-  if (!date) return '';
-  return new Intl.DateTimeFormat('ru-RU', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: EVENT_TIMEZONE,
-  }).format(date);
+  const parts = zonedParts(value);
+  if (!parts) return '';
+  return `${pad2(parts.hour)}:${pad2(parts.minute)}`;
 }
 
-/** "среда" */
+/** "четверг" */
 export function formatWeekday(value: unknown): string {
-  const date = toDate(value);
-  if (!date) return '';
-  return new Intl.DateTimeFormat('ru-RU', {
-    weekday: 'long',
-    timeZone: EVENT_TIMEZONE,
-  }).format(date);
+  const parts = zonedParts(value);
+  if (!parts) return '';
+  return WEEKDAYS_LONG[parts.weekdayIndex];
+}
+
+/** Russian month name in genitive case, e.g. "декабря". */
+export function monthGenitive(value: unknown): string {
+  const parts = zonedParts(value);
+  if (!parts) return '';
+  return MONTHS_GENITIVE[parts.month - 1];
 }
 
 /* ------------------------------------------------------------------ */
@@ -163,22 +219,22 @@ export interface CalendarGrid {
 }
 
 /**
- * Builds a 6x42 cell Monday-first grid for the month of the event.
- * Returns null when the date is missing or invalid.
- * All math is UTC-based: no local timezone influence, no hydration drift.
+ * 6x7 Monday-first grid for the month of the event, in EVENT_TIMEZONE.
+ * Uses the same zonedParts() as formatEventDate, so the highlighted day
+ * always matches the printed date — even for events after 21:00 Moscow,
+ * which fall on the next UTC day.
  */
 export function buildCalendarGrid(value: unknown): CalendarGrid | null {
-  const date = toDate(value);
-  if (!date) return null;
+  const parts = zonedParts(value);
+  if (!parts) return null;
 
-  const year = date.getUTCFullYear();
-  const month = date.getUTCMonth();
-  const eventDay = date.getUTCDate();
+  const { year, day: eventDay } = parts;
+  const monthIndex = parts.month - 1;
 
-  const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
+  const firstWeekday = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();
   const lead = (firstWeekday + 6) % 7;
-  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const daysInPrevMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  const daysInPrevMonth = new Date(Date.UTC(year, monthIndex, 0)).getUTCDate();
 
   const cells: CalendarCell[] = [];
 
@@ -194,14 +250,7 @@ export function buildCalendarGrid(value: unknown): CalendarGrid | null {
     tail += 1;
   }
 
-  return { monthLabel: MONTHS_NOMINATIVE[month], year, cells };
-}
-
-/** Russian month name in genitive case, e.g. "декабря". */
-export function monthGenitive(value: unknown): string {
-  const date = toDate(value);
-  if (!date) return '';
-  return MONTHS_GENITIVE[date.getUTCMonth()];
+  return { monthLabel: MONTHS_NOMINATIVE[monthIndex], year, cells };
 }
 
 /* ------------------------------------------------------------------ */
