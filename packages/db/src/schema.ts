@@ -8,10 +8,8 @@ import {
   uniqueIndex,
   check,
   integer,
-  jsonb,
 } from 'drizzle-orm/pg-core';
 import { sql, InferSelectModel, InferInsertModel } from 'drizzle-orm';
-import { emptyContent, type EventContent } from './types/content';
 
 export const events = pgTable('events', {
   id: uuid('id').primaryKey(),
@@ -29,19 +27,17 @@ export const events = pgTable('events', {
   coverImage: text('cover_image'),
   coverPosition: text('cover_position').default('center'),
   textColor: text('text_color').default('#ffffff'),
-  fontFamily: text('font_family').default('Great Vibes'),
+  fontFamily: text('font_family').default('Montserrat'),
 
   // Свободное перетаскивание текста (X и Y в целых процентах).
   // INTEGER: на стороне API обязательно Math.round(), иначе ошибка 22P02.
   textX: integer('text_x').default(50),
   textY: integer('text_y').default(50),
 
-  // Контент приглашения-сайта: секции, площадка, тайминг, анкета, музыка.
-  // Nullable: у событий, созданных до этой миграции, здесь NULL.
-  // Читать только через normalizeContent() — он вернёт полный дефолт.
-  content: jsonb('content')
-    .$type<EventContent>()
-    .$defaultFn(() => emptyContent()),
+  // ВРЕМЕННО ОТКЛЮЧЕНО: колонка content есть в локальной БД, но ещё не применена
+  // в боевой. Вернуть после миграции прода. НЕ запускать drizzle-kit generate,
+  // пока колонка закомментирована — он сгенерирует DROP COLUMN.
+  // content: jsonb('content').$type<EventContent>().$defaultFn(() => emptyContent()),
 });
 
 export const invites = pgTable('invites', {
