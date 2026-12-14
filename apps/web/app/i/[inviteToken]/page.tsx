@@ -8,10 +8,41 @@ import {
   SectionDivider,
 } from '../../components/invite/StaticSections';
 import CountdownSection from '../../components/invite/Countdown';
+import TimingSection from '../../components/invite/TimingSection';
 import ScrollNav, { type NavSection } from '../../components/invite/ScrollNav';
 import { resolveTheme, resolveFont, nonEmptyString } from '../../lib/invite-ui';
 import { pageStyle } from '../../lib/invite-page-style';
 import RsvpSection, { type RsvpGuest } from './RsvpSection';
+
+/**
+ * Local mirrors of the @code/db content model. Declared here so the web app
+ * does not need to transpile the db workspace package.
+ */
+interface ContentBlockView {
+  kind: string;
+  enabled: boolean;
+  order: number;
+  kicker: string;
+  title: string;
+}
+
+interface TimingItemView {
+  id: string;
+  time: string;
+  title: string;
+  note: string;
+  iconKey: string;
+}
+
+interface InviteContent {
+  blocks?: ContentBlockView[];
+  greeting?: string;
+  greetingSignature?: string;
+  venue?: { name?: string; address?: string };
+  timing?: TimingItemView[];
+  outro?: string;
+  outroSignature?: string;
+}
 
 interface InviteEvent {
   title: string;
@@ -25,6 +56,7 @@ interface InviteEvent {
   fontFamily?: string | null;
   textX?: number | null;
   textY?: number | null;
+  content?: InviteContent | null;
 }
 
 interface InvitePayload {
@@ -39,6 +71,20 @@ async function getEventData(inviteToken: string): Promise<InvitePayload | null> 
   });
   if (!res.ok) return null;
   return res.json();
+}
+
+/** Absent block means "enabled": keeps legacy events rendering as before. */
+function blockEnabled(content: InviteContent | null, kind: string): boolean {
+  const block = content?.blocks?.find((item) => item.kind === kind);
+  return block ? block.enabled !== false : true;
+}
+
+function blockHeading(content: InviteContent | null, kind: string) {
+  const block = content?.blocks?.find((item) => item.kind === kind);
+  return {
+    kicker: nonEmptyString(block?.kicker) || undefined,
+    title: nonEmptyString(block?.title) || undefined,
+  };
 }
 
 type Props = {
@@ -98,23 +144,40 @@ export default async function InvitePage({ params }: Props) {
   const theme = resolveTheme(event.templateId);
   const font = resolveFont(event.fontFamily);
   const style = pageStyle(event.templateId);
+  const content = event.content ?? null;
 
-  const greeting = nonEmptyString(event.description);
-  const venue = nonEmptyString(event.location);
+  // Content first, legacy columns as fallback for events created before 0006.
+  const greeting = nonEmptyString(content?.greeting) || nonEmptyString(event.description);
+  const greetingSignature = nonEmptyString(content?.greetingSignature);
+  const venue = nonEmptyString(content?.venue?.address) || nonEmptyString(event.location);
+  const outro = nonEmptyString(content?.outro);
+  const outroSignature = nonEmptyString(content?.outroSignature);
+
+  const timingRows = Array.isArray(content?.timing) ? (content?.timing ?? []) : [];
+  const showTiming = timingRows.length > 0 && blockEnabled(content, 'timing');
+  const timingHeading = blockHeading(content, 'timing');
+
+  const showGreeting = Boolean(greeting || greetingSignature) && blockEnabled(content, 'greeting');
+  const showVenue = Boolean(venue) && blockEnabled(content, 'venue');
+  const showCalendar = blockEnabled(content, 'calendar');
+  const showCountdown = blockEnabled(content, 'countdown');
+  const showOutro = blockEnabled(content, 'outro');
+
   const guestList = Array.isArray(guests) ? guests : [];
 
   const nav: NavSection[] = [
     { id: 'hero', label: 'Открытка' },
-    ...(greeting ? [{ id: 'greeting', label: 'Приглашение' }] : []),
-    { id: 'calendar', label: 'Дата' },
-    ...(venue ? [{ id: 'venue', label: 'Место' }] : []),
-    { id: 'countdown', label: 'Отсчёт' },
+    ...(showGreeting ? [{ id: 'greeting', label: 'Приглашение' }] : []),
+    ...(showCalendar ? [{ id: 'calendar', label: 'Дата' }] : []),
+    ...(showVenue ? [{ id: 'venue', label: 'Место' }] : []),
+    ...(showTiming ? [{ id: 'timing', label: 'Программа' }] : []),
+    ...(showCountdown ? [{ id: 'countdown', label: 'Отсчёт' }] : []),
     { id: 'rsvp', label: 'Ответ' },
-    { id: 'outro', label: 'Финал' },
+    ...(showOutro ? [{ id: 'outro', label: 'Финал' }] : []),
   ];
 
   let step = 0;
-  const delay = () => ({ animationDelay: `${Math.min(step++, 6) * 90}ms` });
+  const delay = () => ({ animationDelay: `${Math.min(step++, 7) * 90}ms` });
 
   return (
     <main className={`relative min-h-[100dvh] font-sans ${theme.page}`}>
@@ -146,21 +209,30 @@ export default async function InvitePage({ params }: Props) {
           </p>
         </section>
 
-        {greeting ? (
+        {showGreeting ? (
           <>
             <SectionDivider theme={theme} />
             <div className="zovi-rise" style={delay()}>
-              <GreetingSection text={greeting} theme={theme} font={font} />
+              <GreetingSection
+                text={greeting}
+                signature={greetingSignature}
+                theme={theme}
+                font={font}
+              />
             </div>
           </>
         ) : null}
 
-        <SectionDivider theme={theme} />
-        <div className="zovi-rise" style={delay()}>
-          <CalendarSection dateTime={event.dateTime} theme={theme} font={font} />
-        </div>
+        {showCalendar ? (
+          <>
+            <SectionDivider theme={theme} />
+            <div className="zovi-rise" style={delay()}>
+              <CalendarSection dateTime={event.dateTime} theme={theme} font={font} />
+            </div>
+          </>
+        ) : null}
 
-        {venue ? (
+        {showVenue ? (
           <>
             <SectionDivider theme={theme} />
             <div className="zovi-rise" style={delay()}>
@@ -169,10 +241,29 @@ export default async function InvitePage({ params }: Props) {
           </>
         ) : null}
 
-        <SectionDivider theme={theme} />
-        <div className="zovi-rise" style={delay()}>
-          <CountdownSection dateTime={event.dateTime} theme={theme} font={font} />
-        </div>
+        {showTiming ? (
+          <>
+            <SectionDivider theme={theme} />
+            <div className="zovi-rise" style={delay()}>
+              <TimingSection
+                items={timingRows}
+                theme={theme}
+                font={font}
+                kicker={timingHeading.kicker}
+                title={timingHeading.title}
+              />
+            </div>
+          </>
+        ) : null}
+
+        {showCountdown ? (
+          <>
+            <SectionDivider theme={theme} />
+            <div className="zovi-rise" style={delay()}>
+              <CountdownSection dateTime={event.dateTime} theme={theme} font={font} />
+            </div>
+          </>
+        ) : null}
 
         <SectionDivider theme={theme} />
         <div className="zovi-rise" style={delay()}>
@@ -187,10 +278,14 @@ export default async function InvitePage({ params }: Props) {
           />
         </div>
 
-        <SectionDivider theme={theme} />
-        <div className="zovi-rise" style={delay()}>
-          <OutroSection theme={theme} font={font} />
-        </div>
+        {showOutro ? (
+          <>
+            <SectionDivider theme={theme} />
+            <div className="zovi-rise" style={delay()}>
+              <OutroSection text={outro} signature={outroSignature} theme={theme} font={font} />
+            </div>
+          </>
+        ) : null}
 
         <div className="pb-14 pt-2 text-center">
           <a

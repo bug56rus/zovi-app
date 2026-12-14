@@ -2,7 +2,7 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
 import * as dotenv from 'dotenv';
-import { db, events, invites } from '@code/db';
+import { db, events, invites, normalizeContent } from '@code/db';
 import { eq, and } from 'drizzle-orm';
 import crypto from 'crypto';
 
@@ -10,10 +10,18 @@ dotenv.config();
 
 const app = Fastify({ logger: true });
 
+// Allowed origins come from CORS_ORIGINS (comma-separated).
+// Default keeps production behaviour unchanged when the variable is absent.
+const DEFAULT_ORIGIN = 'https://bsbt-d92r-y79f.gw-1a.dockhost.net';
+const allowedOrigins = (process.env.CORS_ORIGINS || DEFAULT_ORIGIN)
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean);
+
 // Настройка CORS
-app.register(cors, { 
-  origin: 'https://bsbt-d92r-y79f.gw-1a.dockhost.net', // Ваш публичный домен сайта
-  credentials: true 
+app.register(cors, {
+  origin: allowedOrigins,
+  credentials: true
 });
 app.register(cookie);
 
@@ -69,7 +77,9 @@ app.get('/events/:eventId', async (request, reply) => {
   });
 
   return { 
-    event, 
+    // content is normalized so the editor always receives a complete object,
+    // even for events created before migration 0006.
+    event: { ...event, content: normalizeContent(event.content) },
     invites: eventInvites.map(i => ({ 
       id: i.id, 
       inviteToken: i.inviteToken, 
@@ -173,7 +183,9 @@ app.get('/i/:inviteToken', async (request, reply) => {
       textColor: event.textColor,
       fontFamily: event.fontFamily,
       textX: event.textX, 
-      textY: event.textY  
+      textY: event.textY,
+      // Scroll-page content. Legacy rows hold NULL, normalizeContent fills defaults.
+      content: normalizeContent(event.content)
     },
     currentGuestStatus: invite.status,
     guests
