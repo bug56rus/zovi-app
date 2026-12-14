@@ -27,6 +27,15 @@ app.register(cookie);
 
 const generateToken = () => crypto.randomBytes(4).toString('hex');
 
+// Guard rails for the jsonb payload.
+const MAX_CONTENT_BYTES = 65536;
+
+function asPlainObject(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
 // 1. Проверка здоровья API
 app.get('/health', async () => ({ status: 'ok', message: 'API is running' }));
 
@@ -92,12 +101,27 @@ app.get('/events/:eventId', async (request, reply) => {
 // 4. РЕДАКТИРОВАНИЕ СОБЫТИЯ
 app.patch('/events/:eventId', async (request, reply) => {
   const { eventId } = request.params as { eventId: string };
-  const { title, dateTime, location, description, coverImage, coverPosition, textColor, fontFamily, textX, textY } = request.body as any;
+  const { title, dateTime, location, description, coverImage, coverPosition, textColor, fontFamily, textX, textY, templateId, showGuests, content } = request.body as any;
   const adminToken = request.headers['x-admin-token'] as string;
 
   const event = await db.query.events.findFirst({ where: eq(events.id, eventId) });
   if (!event || event.adminToken !== adminToken) {
     return reply.status(403).send({ error: 'Доступ запрещен' });
+  }
+
+  // Merge incoming content over the stored one, then normalize.
+  // A partial patch must never wipe sections the client did not send.
+  let nextContent = normalizeContent(event.content);
+  if (content !== undefined) {
+    const patch = asPlainObject(content);
+    if (!patch) {
+      return reply.status(400).send({ error: 'content должен быть объектом' });
+    }
+    nextContent = normalizeContent({ ...nextContent, ...patch });
+
+    if (JSON.stringify(nextContent).length > MAX_CONTENT_BYTES) {
+      return reply.status(413).send({ error: 'content слишком большой' });
+    }
   }
 
   const [updatedEvent] = await db.update(events).set({
@@ -109,12 +133,15 @@ app.patch('/events/:eventId', async (request, reply) => {
     coverPosition: coverPosition !== undefined ? coverPosition : event.coverPosition,
     textColor: textColor !== undefined ? textColor : event.textColor,
     fontFamily: fontFamily !== undefined ? fontFamily : event.fontFamily,
+    templateId: templateId !== undefined ? templateId : event.templateId,
+    showGuests: showGuests !== undefined ? Boolean(showGuests) : event.showGuests,
     // 👇 ОКРУГЛЯЕМ ЗНАЧЕНИЯ ДО ЦЕЛЫХ ЧИСЕЛ
     textX: textX !== undefined ? Math.round(Number(textX)) : event.textX,
     textY: textY !== undefined ? Math.round(Number(textY)) : event.textY,
+    content: nextContent,
   }).where(eq(events.id, eventId)).returning();
 
-  return { event: updatedEvent };
+  return { event: { ...updatedEvent, content: normalizeContent(updatedEvent.content) } };
 });
 
 // 5. Генерация инвайтов
