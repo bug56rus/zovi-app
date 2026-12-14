@@ -13,6 +13,10 @@ import {
  * Geometry and type scale match the editor preview (PreviewCard) and the
  * OG image route, so what the organizer positioned is what the guest sees.
  *
+ * When no cover is chosen we render a gradient placeholder whose brightness
+ * is derived from the text color. The DB default for text_color is #ffffff,
+ * so a light placeholder would make the text invisible.
+ *
  * Do NOT add editor chrome here (dashed borders, drag handles, hints).
  * That belongs to PreviewCard, which stays untouched.
  */
@@ -27,6 +31,17 @@ export interface InviteCardProps {
   textX?: number | null;
   textY?: number | null;
   className?: string;
+}
+
+/** Perceptual brightness check for #rrggbb. Unknown format -> treat as dark. */
+function isLightColor(value: string): boolean {
+  const match = /^#?([0-9a-f]{6})$/i.exec(value.trim());
+  if (!match) return false;
+  const packed = Number.parseInt(match[1], 16);
+  const r = (packed >> 16) & 255;
+  const g = (packed >> 8) & 255;
+  const b = packed & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 140;
 }
 
 export default function InviteCard({
@@ -52,6 +67,10 @@ export default function InviteCard({
   const time = formatEventTime(dateTime);
   const dateLine = time ? `${date} · ${time}` : date;
 
+  const placeholder = isLightColor(color)
+    ? 'bg-gradient-to-br from-slate-800 via-slate-900 to-black'
+    : 'bg-gradient-to-br from-gray-100 via-gray-200 to-gray-300';
+
   return (
     <div
       style={{ containerType: 'inline-size' }}
@@ -66,7 +85,7 @@ export default function InviteCard({
           className="absolute inset-0 w-full h-full object-cover"
         />
       ) : (
-        <div className="absolute inset-0 bg-gradient-to-br from-gray-200 to-gray-300" />
+        <div className={`absolute inset-0 ${placeholder}`} />
       )}
 
       <div
