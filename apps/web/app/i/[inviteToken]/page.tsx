@@ -1,4 +1,5 @@
 import type { Metadata, ResolvingMetadata } from 'next';
+import type { ReactNode } from 'react';
 import InviteCard from '../../components/InviteCard';
 import {
   GreetingSection,
@@ -15,9 +16,16 @@ import { pageStyle } from '../../lib/invite-page-style';
 import RsvpSection, { type RsvpGuest } from './RsvpSection';
 
 /**
- * Local mirrors of the @code/db content model. Declared here so the web app
+ * Guest invitation page.
+ *
+ * Block-driven: section order, visibility and heading overrides all come from
+ * content.blocks[], so what the organizer arranges in the editor is exactly
+ * what the guest scrolls through.
+ *
+ * Local mirrors of the @code/db content model are declared here so the web app
  * does not need to transpile the db workspace package.
  */
+
 interface ContentBlockView {
   kind: string;
   enabled: boolean;
@@ -66,25 +74,11 @@ interface InvitePayload {
 }
 
 async function getEventData(inviteToken: string): Promise<InvitePayload | null> {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/i/${inviteToken}`, {
-    cache: 'no-store',
-  });
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return null;
+  const res = await fetch(`${base}/i/${inviteToken}`, { cache: 'no-store' });
   if (!res.ok) return null;
   return res.json();
-}
-
-/** Absent block means "enabled": keeps legacy events rendering as before. */
-function blockEnabled(content: InviteContent | null, kind: string): boolean {
-  const block = content?.blocks?.find((item) => item.kind === kind);
-  return block ? block.enabled !== false : true;
-}
-
-function blockHeading(content: InviteContent | null, kind: string) {
-  const block = content?.blocks?.find((item) => item.kind === kind);
-  return {
-    kicker: nonEmptyString(block?.kicker) || undefined,
-    title: nonEmptyString(block?.title) || undefined,
-  };
 }
 
 type Props = {
@@ -125,6 +119,45 @@ export async function generateMetadata(
   };
 }
 
+/** Only kinds whose guest section exists. Unbuilt blocks never leave a gap. */
+const IMPLEMENTED: ReadonlySet<string> = new Set([
+  'hero',
+  'greeting',
+  'calendar',
+  'venue',
+  'timing',
+  'countdown',
+  'rsvp',
+  'outro',
+]);
+
+const NAV_LABELS: Record<string, string> = {
+  hero: 'Открытка',
+  greeting: 'Приглашение',
+  calendar: 'Дата',
+  venue: 'Место',
+  timing: 'Программа',
+  countdown: 'Отсчёт',
+  rsvp: 'Ответ',
+  outro: 'Финал',
+};
+
+/** Fallback for events whose content has no block list yet. */
+const DEFAULT_BLOCKS: ContentBlockView[] = [
+  'hero',
+  'greeting',
+  'calendar',
+  'venue',
+  'timing',
+  'countdown',
+  'rsvp',
+  'outro',
+].map((kind, order) => ({ kind, enabled: true, order, kicker: '', title: '' }));
+
+function essential(kind: string): boolean {
+  return kind === 'hero' || kind === 'rsvp';
+}
+
 export default async function InvitePage({ params }: Props) {
   const { inviteToken } = await params;
   const cleanToken = inviteToken.split(/[^a-zA-Z0-9]/)[0];
@@ -146,35 +179,141 @@ export default async function InvitePage({ params }: Props) {
   const style = pageStyle(event.templateId);
   const content = event.content ?? null;
 
-  // Content first, legacy columns as fallback for events created before 0006.
-  const greeting = nonEmptyString(content?.greeting) || nonEmptyString(event.description);
+  const greetingText = nonEmptyString(content?.greeting) || nonEmptyString(event.description);
   const greetingSignature = nonEmptyString(content?.greetingSignature);
-  const venue = nonEmptyString(content?.venue?.address) || nonEmptyString(event.location);
-  const outro = nonEmptyString(content?.outro);
-  const outroSignature = nonEmptyString(content?.outroSignature);
-
+  const venueName = nonEmptyString(content?.venue?.name);
+  const venueAddress = nonEmptyString(content?.venue?.address) || nonEmptyString(event.location);
   const timingRows = Array.isArray(content?.timing) ? (content?.timing ?? []) : [];
-  const showTiming = timingRows.length > 0 && blockEnabled(content, 'timing');
-  const timingHeading = blockHeading(content, 'timing');
-
-  const showGreeting = Boolean(greeting || greetingSignature) && blockEnabled(content, 'greeting');
-  const showVenue = Boolean(venue) && blockEnabled(content, 'venue');
-  const showCalendar = blockEnabled(content, 'calendar');
-  const showCountdown = blockEnabled(content, 'countdown');
-  const showOutro = blockEnabled(content, 'outro');
-
+  const outroText = nonEmptyString(content?.outro);
+  const outroSignature = nonEmptyString(content?.outroSignature);
   const guestList = Array.isArray(guests) ? guests : [];
 
-  const nav: NavSection[] = [
-    { id: 'hero', label: 'Открытка' },
-    ...(showGreeting ? [{ id: 'greeting', label: 'Приглашение' }] : []),
-    ...(showCalendar ? [{ id: 'calendar', label: 'Дата' }] : []),
-    ...(showVenue ? [{ id: 'venue', label: 'Место' }] : []),
-    ...(showTiming ? [{ id: 'timing', label: 'Программа' }] : []),
-    ...(showCountdown ? [{ id: 'countdown', label: 'Отсчёт' }] : []),
-    { id: 'rsvp', label: 'Ответ' },
-    ...(showOutro ? [{ id: 'outro', label: 'Финал' }] : []),
-  ];
+  const source = Array.isArray(content?.blocks) && content?.blocks?.length
+    ? (content?.blocks as ContentBlockView[])
+    : DEFAULT_BLOCKS;
+
+  const ordered = source
+    .filter((block) => block && IMPLEMENTED.has(block.kind))
+    .filter((block) => block.enabled !== false || essential(block.kind))
+    .slice()
+    .sort((a, b) => a.order - b.order);
+
+  const renderBlock = (block: ContentBlockView): ReactNode => {
+    const heading = {
+      kicker: nonEmptyString(block.kicker) || undefined,
+      title: nonEmptyString(block.title) || undefined,
+    };
+
+    switch (block.kind) {
+      case 'hero':
+        return (
+          <section id="hero" className="w-full max-w-md mx-auto px-4 pt-8 pb-4">
+            {heading.kicker ? (
+              <p className={`text-center text-[10px] font-semibold uppercase tracking-[0.3em] mb-3 ${theme.muted}`}>
+                {heading.kicker}
+              </p>
+            ) : null}
+            {heading.title ? (
+              <h2 className="text-center text-3xl leading-tight mb-6" style={{ fontFamily: font }}>
+                {heading.title}
+              </h2>
+            ) : null}
+            <InviteCard
+              title={event.title}
+              dateTime={event.dateTime}
+              location={event.location}
+              coverImage={event.coverImage}
+              textColor={event.textColor}
+              fontFamily={event.fontFamily}
+              textX={event.textX}
+              textY={event.textY}
+            />
+            <p className={`mt-6 text-center text-[10px] uppercase tracking-[0.3em] ${theme.muted}`}>
+              Листайте вниз
+            </p>
+          </section>
+        );
+
+      case 'greeting':
+        return (
+          <GreetingSection
+            text={greetingText}
+            signature={greetingSignature}
+            theme={theme}
+            font={font}
+            {...heading}
+          />
+        );
+
+      case 'calendar':
+        return (
+          <CalendarSection dateTime={event.dateTime} theme={theme} font={font} {...heading} />
+        );
+
+      case 'venue':
+        return (
+          <VenueSection
+            name={venueName}
+            address={venueAddress}
+            theme={theme}
+            font={font}
+            {...heading}
+          />
+        );
+
+      case 'timing':
+        return (
+          <TimingSection
+            items={timingRows}
+            theme={theme}
+            font={font}
+            kicker={heading.kicker}
+            title={heading.title}
+          />
+        );
+
+      case 'countdown':
+        return <CountdownSection dateTime={event.dateTime} theme={theme} font={font} />;
+
+      case 'rsvp':
+        return (
+          <RsvpSection
+            inviteToken={cleanToken}
+            currentStatus={data.currentGuestStatus ?? undefined}
+            templateId={event.templateId ?? undefined}
+            showGuests={event.showGuests === true}
+            guests={guestList}
+            theme={theme}
+            font={font}
+          />
+        );
+
+      case 'outro':
+        return (
+          <OutroSection
+            text={outroText}
+            signature={outroSignature}
+            theme={theme}
+            font={font}
+            {...heading}
+          />
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  const sections: { id: string; node: ReactNode }[] = [];
+  for (const block of ordered) {
+    const node = renderBlock(block);
+    if (node) sections.push({ id: block.kind, node });
+  }
+
+  const nav: NavSection[] = sections.map((section) => ({
+    id: section.id,
+    label: NAV_LABELS[section.id] ?? section.id,
+  }));
 
   let step = 0;
   const delay = () => ({ animationDelay: `${Math.min(step++, 7) * 90}ms` });
@@ -191,101 +330,14 @@ export default async function InvitePage({ params }: Props) {
       <ScrollNav sections={nav} theme={theme} />
 
       <div className="relative z-10 pt-14">
-        <section id="hero" className="w-full max-w-md mx-auto px-4 pt-8 pb-4">
-          <div className="zovi-rise" style={delay()}>
-            <InviteCard
-              title={event.title}
-              dateTime={event.dateTime}
-              location={event.location}
-              coverImage={event.coverImage}
-              textColor={event.textColor}
-              fontFamily={event.fontFamily}
-              textX={event.textX}
-              textY={event.textY}
-            />
+        {sections.map((section, index) => (
+          <div key={section.id}>
+            {index > 0 ? <SectionDivider theme={theme} /> : null}
+            <div className="zovi-rise" style={delay()}>
+              {section.node}
+            </div>
           </div>
-          <p className={`mt-6 text-center text-[10px] uppercase tracking-[0.3em] ${theme.muted}`}>
-            Листайте вниз
-          </p>
-        </section>
-
-        {showGreeting ? (
-          <>
-            <SectionDivider theme={theme} />
-            <div className="zovi-rise" style={delay()}>
-              <GreetingSection
-                text={greeting}
-                signature={greetingSignature}
-                theme={theme}
-                font={font}
-              />
-            </div>
-          </>
-        ) : null}
-
-        {showCalendar ? (
-          <>
-            <SectionDivider theme={theme} />
-            <div className="zovi-rise" style={delay()}>
-              <CalendarSection dateTime={event.dateTime} theme={theme} font={font} />
-            </div>
-          </>
-        ) : null}
-
-        {showVenue ? (
-          <>
-            <SectionDivider theme={theme} />
-            <div className="zovi-rise" style={delay()}>
-              <VenueSection address={venue} theme={theme} font={font} />
-            </div>
-          </>
-        ) : null}
-
-        {showTiming ? (
-          <>
-            <SectionDivider theme={theme} />
-            <div className="zovi-rise" style={delay()}>
-              <TimingSection
-                items={timingRows}
-                theme={theme}
-                font={font}
-                kicker={timingHeading.kicker}
-                title={timingHeading.title}
-              />
-            </div>
-          </>
-        ) : null}
-
-        {showCountdown ? (
-          <>
-            <SectionDivider theme={theme} />
-            <div className="zovi-rise" style={delay()}>
-              <CountdownSection dateTime={event.dateTime} theme={theme} font={font} />
-            </div>
-          </>
-        ) : null}
-
-        <SectionDivider theme={theme} />
-        <div className="zovi-rise" style={delay()}>
-          <RsvpSection
-            inviteToken={cleanToken}
-            currentStatus={data.currentGuestStatus ?? undefined}
-            templateId={event.templateId ?? undefined}
-            showGuests={event.showGuests === true}
-            guests={guestList}
-            theme={theme}
-            font={font}
-          />
-        </div>
-
-        {showOutro ? (
-          <>
-            <SectionDivider theme={theme} />
-            <div className="zovi-rise" style={delay()}>
-              <OutroSection text={outro} signature={outroSignature} theme={theme} font={font} />
-            </div>
-          </>
-        ) : null}
+        ))}
 
         <div className="pb-14 pt-2 text-center">
           <a
