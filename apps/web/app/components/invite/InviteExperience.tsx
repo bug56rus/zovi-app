@@ -1,16 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { ThemeTokens } from '../../lib/invite-ui';
 
 /**
  * Envelope unlock + music, the two things that must share one user gesture.
- *
  * iOS Safari rejects audio.play() outside a gesture, so play() is called
  * synchronously inside the tap handler — never inside a timeout.
- * Scroll stays locked until the envelope finishes opening.
  */
+
+const SCRIPT_FONT = 'var(--font-great-vibes)';
 
 export interface MusicConfig {
   enabled: boolean;
@@ -49,9 +49,25 @@ const CSS = `
   }
 `;
 
-function Spark({ size = 12, className = '' }: { size?: number; className?: string }) {
+function Spark({
+  size = 12,
+  className = '',
+  style,
+}: {
+  size?: number;
+  className?: string;
+  style?: CSSProperties;
+}) {
   return (
-    <svg width={size} height={size} viewBox="0 0 14 14" fill="none" aria-hidden="true" className={className}>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 14 14"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+      style={style}
+    >
       <path d="M7 0.5L8.6 5.4L13.5 7L8.6 8.6L7 13.5L5.4 8.6L0.5 7L5.4 5.4Z" fill="currentColor" />
     </svg>
   );
@@ -72,7 +88,6 @@ export default function InviteExperience({
   monogram,
   caption,
   theme,
-  font,
   music,
 }: InviteExperienceProps) {
   const [phase, setPhase] = useState<Phase>(envelopeEnabled ? 'closed' : 'open');
@@ -164,13 +179,7 @@ export default function InviteExperience({
             <span className={`absolute inset-0 rounded-full ${theme.accentSoft} zovi-env-pulse`} aria-hidden="true" />
           ) : null}
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="relative z-10" aria-hidden="true">
-            <path
-              d="M9 18V5l11-2v13"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+            <path d="M9 18V5l11-2v13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
             <ellipse cx="6.5" cy="18" rx="2.6" ry="2.2" stroke="currentColor" strokeWidth="1.7" />
             <ellipse cx="17.5" cy="16" rx="2.6" ry="2.2" stroke="currentColor" strokeWidth="1.7" />
             {playing ? (
@@ -210,7 +219,6 @@ export default function InviteExperience({
               key={index}
               size={spark.size}
               className={`zovi-env-spark absolute ${theme.muted}`}
-              // @ts-expect-error inline custom position is intentional
               style={{ top: spark.top, left: spark.left, animationDelay: spark.delay }}
             />
           ))}
@@ -238,11 +246,14 @@ export default function InviteExperience({
                   boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
                 }}
               >
-                <div className="h-full flex flex-col items-center justify-center gap-2 px-4">
+                <div className="h-full flex flex-col items-center justify-center gap-1 px-4">
                   <span className="text-[10px] uppercase tracking-[0.35em] text-neutral-400">
                     приглашение
                   </span>
-                  <span className="text-2xl text-neutral-800" style={{ fontFamily: font }}>
+                  <span
+                    className="text-4xl leading-none text-neutral-800"
+                    style={{ fontFamily: SCRIPT_FONT }}
+                  >
                     {monogram}
                   </span>
                 </div>
@@ -274,7 +285,10 @@ export default function InviteExperience({
                       border: '1px solid rgba(255,255,255,0.35)',
                     }}
                   >
-                    <span className="text-lg leading-none" style={{ fontFamily: font }}>
+                    <span
+                      className="text-2xl leading-none"
+                      style={{ fontFamily: SCRIPT_FONT }}
+                    >
                       {monogram}
                     </span>
                   </span>

@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react';
 
+const SCRIPT_FONT = 'var(--font-great-vibes)';
+
 const fontMap: Record<string, string> = {
   'Montserrat': 'var(--font-montserrat)',
   'Playfair Display': 'var(--font-playfair)',
@@ -66,8 +68,6 @@ export default function PreviewCard({
           <div className="absolute inset-0 bg-gray-300 pointer-events-none" />
         )}
 
-        {/* УБРАН ГРАДИЕНТ (ЗАТЕМНЕНИЕ) */}
-
         <div 
           className={`
             absolute flex flex-col cursor-grab active:cursor-grabbing w-[85%] p-[3cqw] rounded-xl
@@ -93,15 +93,15 @@ export default function PreviewCard({
           </div>
 
           <h1 
-            className="text-[8cqw] font-bold mb-[1.5cqw] drop-shadow-md leading-tight text-center pointer-events-none"
-            style={{ color: textColor || '#000000' }}
+            className="text-[13cqw] mb-[2cqw] drop-shadow-md leading-[1.05] text-center pointer-events-none"
+            style={{ color: textColor || '#000000', fontFamily: SCRIPT_FONT }}
           >
             {title || 'Название'}
           </h1>
           
           <div 
             className="space-y-[1.5cqw] text-[7cqw] font-medium drop-shadow-sm opacity-90 text-center pointer-events-none"
-            style={{ color: textColor || '#ffffff' }}
+            style={{ color: textColor || '#000000' }}
           >
             <p>{displayDate}</p>
             {location && <p>📍 {location}</p>}

@@ -6,20 +6,9 @@ import {
   resolveFont,
 } from '../lib/invite-ui';
 
-/**
- * Presentation-only invitation card, 3:4.
- *
- * Server component on purpose: no state, no handlers, no client JS.
- * Geometry and type scale match the editor preview (PreviewCard) and the
- * OG image route, so what the organizer positioned is what the guest sees.
- *
- * When no cover is chosen we render a gradient placeholder whose brightness
- * is derived from the text color. The DB default for text_color is #ffffff,
- * so a light placeholder would make the text invisible.
- *
- * Do NOT add editor chrome here (dashed borders, drag handles, hints).
- * That belongs to PreviewCard, which stays untouched.
- */
+/** Ceremonial script for the names on the card, independent of the body font. */
+const SCRIPT_FONT = 'var(--font-great-vibes)';
+
 export interface InviteCardProps {
   title: string;
   dateTime: string;
@@ -27,13 +16,11 @@ export interface InviteCardProps {
   coverImage?: string | null;
   textColor?: string | null;
   fontFamily?: string | null;
-  /** Integer percent, 5..95. */
   textX?: number | null;
   textY?: number | null;
   className?: string;
 }
 
-/** Perceptual brightness check for #rrggbb. Unknown format -> treat as dark. */
 function isLightColor(value: string): boolean {
   const match = /^#?([0-9a-f]{6})$/i.exec(value.trim());
   if (!match) return false;
@@ -98,8 +85,8 @@ export default function InviteCard({
         }}
       >
         <h1
-          className="text-[8cqw] font-bold mb-[1.5cqw] tracking-tight drop-shadow-lg text-center leading-tight"
-          style={{ color }}
+          className="text-[13cqw] mb-[2cqw] tracking-tight drop-shadow-lg text-center leading-[1.05]"
+          style={{ color, fontFamily: SCRIPT_FONT }}
         >
           {heading}
         </h1>

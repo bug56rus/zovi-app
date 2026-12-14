@@ -8,6 +8,8 @@ import PreviewCard from '../../components/PreviewCard';
 import CoverPicker from '../../components/CoverPicker';
 import { formatEventDate, formatEventTime, zonedParts } from '../../lib/invite-ui';
 
+const SCRIPT_FONT = 'var(--font-great-vibes)';
+
 const FONT_OPTIONS = [
   { name: 'Montserrat', var: 'var(--font-montserrat)' },
   { name: 'Playfair Display', var: 'var(--font-playfair)' },
@@ -24,12 +26,6 @@ const fontMap: Record<string, string> = {
   'Oswald': 'var(--font-oswald)', 'Literata': 'var(--font-literata)', 'Poiret One': 'var(--font-poiret)',
 };
 
-/**
- * The datetime-local input must show EVENT time, not UTC and not browser time.
- * toISOString().slice(0,16) used to leak UTC into the field, and parsing the
- * naive value back shifted every save by the timezone offset.
- * Moscow has been a fixed UTC+3 since 2014, so an explicit offset is exact.
- */
 const EVENT_UTC_OFFSET = '+03:00';
 
 function toInputValue(iso: unknown): string {
@@ -190,7 +186,7 @@ export default function EventDashboard() {
             {event.coverImage && <img src={event.coverImage} alt={event.title} className="absolute inset-0 w-full h-full object-cover" />}
 
             <div className="absolute flex flex-col w-[85%]" style={{ left: `${event.textX || 50}%`, top: `${event.textY || 50}%`, transform: 'translate(-50%, -50%)', fontFamily: currentFont }}>
-              <h1 className="text-[8cqw] font-bold mb-[1.5cqw] tracking-tight drop-shadow-md text-center leading-tight" style={{ color: cardColor }}>{event.title}</h1>
+              <h1 className="text-[13cqw] mb-[2cqw] tracking-tight drop-shadow-md text-center leading-[1.05]" style={{ color: cardColor, fontFamily: SCRIPT_FONT }}>{event.title}</h1>
               <div className="space-y-[1.5cqw] text-[7cqw] font-medium drop-shadow-sm text-center" style={{ color: cardColor, opacity: 0.95 }}>
                 <p>{dateLine(event.dateTime)}</p>
                 {event.location && <p>📍 {event.location}</p>}
@@ -237,9 +233,10 @@ export default function EventDashboard() {
                         style={{ fontFamily: FONT_OPTIONS.find(f => f.name === editForm.fontFamily)?.var }}>
                         {FONT_OPTIONS.map(font => (<option key={font.name} value={font.name} style={{ fontFamily: font.var }}>{font.name}</option>))}
                       </select>
-                      <span className="text-xs opacity-60">Шрифт</span>
+                      <span className="text-xs opacity-60">Шрифт даты и места</span>
                     </div>
                   </div>
+                  <p className="mt-3 text-xs opacity-60">Название на открытке всегда пишется Great Vibes</p>
                 </div>
 
                 <div className="flex gap-2 mt-2">
@@ -254,7 +251,7 @@ export default function EventDashboard() {
                   {event.coverImage && <img src={event.coverImage} alt={event.title} className="absolute inset-0 w-full h-full object-cover" />}
 
                   <div className="absolute flex flex-col w-[85%]" style={{ left: `${event.textX || 50}%`, top: `${event.textY || 50}%`, transform: 'translate(-50%, -50%)', fontFamily: currentFont }}>
-                    <h1 className="text-[8cqw] font-bold mb-[1.5cqw] drop-shadow-md text-center leading-tight line-clamp-3" style={{ color: cardColor }}>{event.title}</h1>
+                    <h1 className="text-[13cqw] mb-[2cqw] drop-shadow-md text-center leading-[1.05] line-clamp-3" style={{ color: cardColor, fontFamily: SCRIPT_FONT }}>{event.title}</h1>
                     <p className="text-[7cqw] text-center opacity-90 drop-shadow-sm mt-[1.5cqw]" style={{ color: cardColor }}>
                       {dateLine(event.dateTime)}
                     </p>
