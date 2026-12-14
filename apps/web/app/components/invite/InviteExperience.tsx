@@ -8,9 +8,15 @@ import type { ThemeTokens } from '../../lib/invite-ui';
  * Envelope unlock + music, the two things that must share one user gesture.
  * iOS Safari rejects audio.play() outside a gesture, so play() is called
  * synchronously inside the tap handler — never inside a timeout.
+ *
+ * The flap is drawn as an SVG triangle instead of a clip-path so the wax seal
+ * can grow past the triangle edges without being cut off.
  */
 
 const SCRIPT_FONT = 'var(--font-great-vibes)';
+
+const SEAL_SIZE = 'clamp(78px, 27vw, 108px)';
+const SEAL_TEXT = 'clamp(34px, 12vw, 54px)';
 
 export interface MusicConfig {
   enabled: boolean;
@@ -38,13 +44,15 @@ const CSS = `
   .zovi-env-spark { animation: zovi-env-twinkle 3s ease-in-out infinite; }
   @keyframes zovi-env-pulse { 0%,100% { transform: scale(1); opacity: .55; } 50% { transform: scale(1.35); opacity: 0; } }
   .zovi-env-pulse { animation: zovi-env-pulse 2.4s ease-out infinite; }
+  @keyframes zovi-seal-glow { 0%,100% { opacity: .35; transform: scale(1); } 50% { opacity: .7; transform: scale(1.08); } }
+  .zovi-seal-glow { animation: zovi-seal-glow 3.6s ease-in-out infinite; }
   .zovi-env-flap { transform-origin: top center; transition: transform .75s cubic-bezier(.6,.05,.28,1); backface-visibility: hidden; }
   .zovi-env-letter { transition: transform .8s cubic-bezier(.22,1,.36,1) .28s, opacity .5s ease .28s; }
   .zovi-env-veil { transition: opacity .5s ease, transform .6s cubic-bezier(.22,1,.36,1); }
   @keyframes zovi-note-wave { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
   .zovi-note-wave { animation: zovi-note-wave 1.4s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) {
-    .zovi-env-float, .zovi-env-spark, .zovi-env-pulse, .zovi-note-wave { animation: none; }
+    .zovi-env-float, .zovi-env-spark, .zovi-env-pulse, .zovi-note-wave, .zovi-seal-glow { animation: none; }
     .zovi-env-flap, .zovi-env-letter, .zovi-env-veil { transition-duration: .01ms; }
   }
 `;
@@ -237,6 +245,7 @@ export default function InviteExperience({
                 border: '1px solid rgba(255,255,255,0.22)',
               }}
             >
+              {/* Blank letter sheet: no lettering, only paper and a hairline frame. */}
               <div
                 className="zovi-env-letter absolute left-[7%] right-[7%] top-[10%] bottom-[14%] rounded-md"
                 style={{
@@ -244,13 +253,18 @@ export default function InviteExperience({
                   transform: opening ? 'translateY(-42%)' : 'none',
                   opacity: opening ? 1 : 0.96,
                   boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
-                  fontFamily: SCRIPT_FONT,
                 }}
               >
-                <div className="h-full flex flex-col items-center justify-center px-4 text-neutral-800">
-                  <span className="text-xl leading-none opacity-60">приглашение</span>
-                  <span className="mt-1 text-5xl leading-none">{monogram}</span>
-                </div>
+                <span
+                  className="absolute inset-[7px] rounded-sm"
+                  style={{ border: '1px solid rgba(120,102,84,0.22)' }}
+                  aria-hidden="true"
+                />
+                <span
+                  className="absolute inset-[11px] rounded-sm"
+                  style={{ border: '1px solid rgba(120,102,84,0.12)' }}
+                  aria-hidden="true"
+                />
               </div>
 
               <div
@@ -264,24 +278,75 @@ export default function InviteExperience({
 
               <div
                 className="zovi-env-flap absolute inset-x-0 top-0 h-[64%]"
-                style={{
-                  transform: opening ? 'rotateX(-178deg)' : 'rotateX(0deg)',
-                  background: 'linear-gradient(180deg, rgba(255,255,255,0.22), rgba(0,0,0,0.16))',
-                  clipPath: 'polygon(0 0, 100% 0, 50% 100%)',
-                }}
+                style={{ transform: opening ? 'rotateX(-178deg)' : 'rotateX(0deg)' }}
                 aria-hidden="true"
               >
-                <div className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2">
+                <svg
+                  className="absolute inset-0 w-full h-full"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  fill="none"
+                >
+                  <defs>
+                    <linearGradient id="zoviFlap" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="rgba(255,255,255,0.26)" />
+                      <stop offset="100%" stopColor="rgba(0,0,0,0.20)" />
+                    </linearGradient>
+                  </defs>
+                  <polygon points="0,0 100,0 50,100" fill="url(#zoviFlap)" />
+                  <polyline
+                    points="0,0 50,100 100,0"
+                    stroke="rgba(255,255,255,0.28)"
+                    strokeWidth="0.8"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+
+                <div className="absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2">
                   <span
-                    className="flex items-center justify-center w-16 h-16 rounded-full shadow-lg"
+                    className="zovi-seal-glow absolute -inset-2 rounded-full"
+                    style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.30), transparent 70%)' }}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className="relative flex items-center justify-center rounded-full"
                     style={{
-                      background: 'radial-gradient(circle at 35% 30%, rgba(255,255,255,0.45), rgba(0,0,0,0.35))',
-                      border: '1px solid rgba(255,255,255,0.35)',
+                      width: SEAL_SIZE,
+                      height: SEAL_SIZE,
+                      background:
+                        'radial-gradient(circle at 32% 26%, #5b4750 0%, #2c2027 58%, #171015 100%)',
+                      border: '1px solid rgba(255,255,255,0.30)',
+                      boxShadow:
+                        '0 10px 24px rgba(0,0,0,0.45), inset 0 2px 6px rgba(255,255,255,0.18), inset 0 -6px 12px rgba(0,0,0,0.45)',
                     }}
                   >
                     <span
-                      className="text-3xl leading-none"
-                      style={{ fontFamily: SCRIPT_FONT }}
+                      className="absolute rounded-full"
+                      style={{
+                        inset: '9%',
+                        border: '1px solid rgba(255,255,255,0.16)',
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span
+                      className="absolute rounded-full"
+                      style={{
+                        top: '14%',
+                        left: '20%',
+                        width: '26%',
+                        height: '18%',
+                        background: 'linear-gradient(180deg, rgba(255,255,255,0.34), transparent)',
+                        filter: 'blur(2px)',
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span
+                      className="relative text-white leading-none"
+                      style={{
+                        fontFamily: SCRIPT_FONT,
+                        fontSize: SEAL_TEXT,
+                        textShadow: '0 2px 4px rgba(0,0,0,0.55)',
+                      }}
                     >
                       {monogram}
                     </span>
