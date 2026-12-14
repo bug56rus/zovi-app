@@ -11,6 +11,7 @@ import {
 import CountdownSection from '../../components/invite/Countdown';
 import TimingSection from '../../components/invite/TimingSection';
 import ScrollNav, { type NavSection } from '../../components/invite/ScrollNav';
+import InviteExperience from '../../components/invite/InviteExperience';
 import {
   resolveTheme,
   resolveFont,
@@ -19,17 +20,6 @@ import {
 } from '../../lib/invite-ui';
 import { pageStyle } from '../../lib/invite-page-style';
 import RsvpSection, { type RsvpGuest } from './RsvpSection';
-
-/**
- * Guest invitation page.
- *
- * Block-driven: order, visibility and heading overrides come from
- * content.blocks[], so the organizer's arrangement is what the guest scrolls.
- *
- * IMPORTANT: visibility is decided from DATA, before any element is created.
- * A React element is always truthy even when the component renders null, so
- * checking the element would put empty tabs into the navigation.
- */
 
 interface ContentBlockView {
   kind: string;
@@ -55,6 +45,12 @@ interface InviteContent {
   timing?: TimingItemView[];
   outro?: string;
   outroSignature?: string;
+  music?: {
+    enabled?: boolean;
+    customUrl?: string;
+    volume?: number;
+    startAfterUnlock?: boolean;
+  };
 }
 
 interface InviteEvent {
@@ -124,7 +120,6 @@ export async function generateMetadata(
   };
 }
 
-/** Only kinds whose guest section exists. Unbuilt blocks never leave a gap. */
 const IMPLEMENTED: ReadonlySet<string> = new Set([
   'hero',
   'greeting',
@@ -157,6 +152,20 @@ const DEFAULT_BLOCKS: ContentBlockView[] = [
   'rsvp',
   'outro',
 ].map((kind, order) => ({ kind, enabled: true, order, kicker: '', title: '' }));
+
+const STOP_WORDS: ReadonlySet<string> = new Set(['и', '&', 'and', 'the', 'на', 'в', 'для']);
+
+/** Wedding -> initials of both names, corporate -> company, birthday -> first + last. */
+function initialsOf(title: string): string {
+  const words = title
+    .split(/\s+/)
+    .map((word) => word.replace(/[^\p{L}\p{N}]/gu, ''))
+    .filter((word) => word.length > 0 && !STOP_WORDS.has(word.toLowerCase()));
+
+  if (words.length === 0) return '✦';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
+}
 
 function essential(kind: string): boolean {
   return kind === 'hero' || kind === 'rsvp';
@@ -191,6 +200,19 @@ export default async function InvitePage({ params }: Props) {
   const outroText = nonEmptyString(content?.outro);
   const outroSignature = nonEmptyString(content?.outroSignature);
   const guestList = Array.isArray(guests) ? guests : [];
+
+  const envelopeBlock = content?.blocks?.find((block) => block.kind === 'envelope');
+  const envelopeEnabled = envelopeBlock?.enabled === true;
+  const monogram = nonEmptyString(envelopeBlock?.title) || initialsOf(event.title);
+  const caption = nonEmptyString(envelopeBlock?.kicker) || 'Нажмите на конверт';
+
+  const musicVolume = typeof content?.music?.volume === 'number' ? content.music.volume : 40;
+  const music = {
+    enabled: content?.music?.enabled === true,
+    url: nonEmptyString(content?.music?.customUrl),
+    volume: Math.min(100, Math.max(0, musicVolume)),
+    startAfterUnlock: content?.music?.startAfterUnlock !== false,
+  };
 
   const hasGreeting = Boolean(greetingText || greetingSignature);
   const hasVenue = Boolean(venueName || venueAddress);
@@ -330,11 +352,7 @@ export default async function InvitePage({ params }: Props) {
     }
   };
 
-  const sections = ordered.map((block) => ({
-    id: block.kind,
-    node: renderBlock(block),
-  }));
-
+  const sections = ordered.map((block) => ({ id: block.kind, node: renderBlock(block) }));
   const nav: NavSection[] = sections.map((section) => ({
     id: section.id,
     label: NAV_LABELS[section.id] ?? section.id,
@@ -352,28 +370,37 @@ export default async function InvitePage({ params }: Props) {
         aria-hidden="true"
       />
 
-      <ScrollNav sections={nav} theme={theme} />
+      <InviteExperience
+        envelopeEnabled={envelopeEnabled}
+        monogram={monogram}
+        caption={caption}
+        theme={theme}
+        font={font}
+        music={music}
+      >
+        <ScrollNav sections={nav} theme={theme} />
 
-      <div className="relative z-10 pt-14">
-        {sections.map((section, index) => (
-          <div key={section.id}>
-            {index > 0 ? <SectionDivider theme={theme} /> : null}
-            <div className="zovi-rise" style={delay()}>
-              {section.node}
+        <div className="relative z-10 pt-14">
+          {sections.map((section, index) => (
+            <div key={section.id}>
+              {index > 0 ? <SectionDivider theme={theme} /> : null}
+              <div className="zovi-rise" style={delay()}>
+                {section.node}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
 
-        <div className="pb-14 pt-2 text-center">
-          <a
-            href="/admin"
-            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all hover:scale-105 active:scale-95 ${theme.sheet}`}
-          >
-            <span className="text-base">✨</span>
-            <span className={`text-xs font-medium ${theme.muted}`}>Создать своё приглашение в Зови</span>
-          </a>
+          <div className="pb-14 pt-2 text-center">
+            <a
+              href="/admin"
+              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all hover:scale-105 active:scale-95 ${theme.sheet}`}
+            >
+              <span className="text-base">✨</span>
+              <span className={`text-xs font-medium ${theme.muted}`}>Создать своё приглашение в Зови</span>
+            </a>
+          </div>
         </div>
-      </div>
+      </InviteExperience>
     </main>
   );
 }

@@ -4,13 +4,7 @@ import { useState } from 'react';
 
 /**
  * Editor for the invitation block list: visibility, order, heading overrides.
- * Mirrors BLOCK_META from @code/db, declared locally so the web app does not
- * need to transpile the db workspace package.
- *
- * `essential` blocks cannot be switched off: the invitation breaks without them.
- * `ready: false` marks blocks whose guest section is not built yet.
- * `headings: false` marks blocks that render no heading, so we never show an
- * override field that would silently do nothing.
+ * For the envelope block the same two fields carry the monogram and its caption.
  */
 export interface BlockRow {
   kind: string;
@@ -34,12 +28,12 @@ interface Meta {
 }
 
 const META: Record<string, Meta> = {
-  envelope: { label: 'Конверт', hint: 'Экран-разблокировка и разрешение на музыку', essential: false, ready: false, headings: false },
+  envelope: { label: 'Конверт', hint: 'Экран-разблокировка, он же включает музыку', essential: false, ready: true, headings: true },
   hero: { label: 'Обложка', hint: 'Открытка 3:4: заголовок, дата, место', essential: true, ready: true, headings: true },
   greeting: { label: 'Обращение', hint: '«Дорогие гости!» и текст приглашения', essential: false, ready: true, headings: true },
   calendar: { label: 'Календарь', hint: 'Сетка месяца с выделенной датой', essential: false, ready: true, headings: true },
   venue: { label: 'Место', hint: 'Площадка, адрес и кнопка карты', essential: false, ready: true, headings: true },
-  timing: { label: 'Программа дня', hint: 'Тайминг вертикальной лентой', essential: false, ready: true, headings: true },
+  timing: { label: 'Программа дня', hint: 'Тайминг рисованной лентой', essential: false, ready: true, headings: true },
   dressCode: { label: 'Дресс-код', hint: 'Палитра и примеры образов', essential: false, ready: false, headings: false },
   countdown: { label: 'Таймер', hint: 'Обратный отсчёт до начала', essential: false, ready: true, headings: false },
   gifts: { label: 'Подарки и цветы', hint: 'Пожелания по подаркам', essential: false, ready: false, headings: false },
@@ -118,6 +112,7 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
           const soon = !meta.ready;
           const on = row.enabled && !soon;
           const expanded = open === row.kind;
+          const isEnvelope = row.kind === 'envelope';
 
           return (
             <li
@@ -167,7 +162,7 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
                     <button
                       type="button"
                       onClick={() => setOpen(expanded ? null : row.kind)}
-                      aria-label="Заголовок"
+                      aria-label={isEnvelope ? 'Монограмма' : 'Заголовок'}
                       className={`w-8 h-8 rounded-lg border text-xs font-bold transition ${
                         row.kicker || row.title
                           ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
@@ -203,19 +198,21 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
                   <input
                     type="text"
                     value={row.kicker}
-                    placeholder="Надзаголовок, например: Сохраните дату"
+                    placeholder={isEnvelope ? 'Подпись под конвертом' : 'Надзаголовок, например: Сохраните дату'}
                     onChange={(event) => override(index, { kicker: event.target.value })}
                     className="w-full rounded-xl border border-indigo-200 px-3 py-2 text-xs text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
                   />
                   <input
                     type="text"
                     value={row.title}
-                    placeholder="Заголовок секции"
+                    placeholder={isEnvelope ? 'Монограмма: О & М, ACME, И П' : 'Заголовок секции'}
                     onChange={(event) => override(index, { title: event.target.value })}
                     className="w-full rounded-xl border border-indigo-200 px-3 py-2 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
                   />
                   <p className="text-[11px] text-indigo-700/60">
-                    Пустые поля — заголовки по умолчанию
+                    {isEnvelope
+                      ? 'Пусто — возьмём первые буквы из названия события'
+                      : 'Пустые поля — заголовки по умолчанию'}
                   </p>
                 </div>
               ) : null}
