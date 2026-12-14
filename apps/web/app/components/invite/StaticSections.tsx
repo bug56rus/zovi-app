@@ -17,6 +17,9 @@ import {
  * Every section returns null when its source data is empty, so an organizer
  * who left a field blank never shows the guest an empty shell.
  *
+ * `kicker` and `title` accept the per-block overrides stored in
+ * content.blocks[], so the heading editor changes what the guest actually sees.
+ *
  * Typography rule: headings use the event display font, body copy stays in
  * the UI sans stack. Script fonts are beautiful at 30px and unreadable at 15px.
  */
@@ -25,6 +28,8 @@ export interface SectionCommon {
   theme: ThemeTokens;
   /** CSS font-family value from resolveFont(). */
   font: string;
+  kicker?: string;
+  title?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -69,8 +74,6 @@ export function SectionDivider({ theme }: { theme: ThemeTokens }) {
 
 interface ShellProps extends SectionCommon {
   id: string;
-  kicker?: string;
-  title?: string;
   children: ReactNode;
 }
 
@@ -106,13 +109,26 @@ export interface GreetingSectionProps extends SectionCommon {
   signature?: string | null;
 }
 
-export function GreetingSection({ text, signature, theme, font }: GreetingSectionProps) {
+export function GreetingSection({
+  text,
+  signature,
+  theme,
+  font,
+  kicker,
+  title,
+}: GreetingSectionProps) {
   const body = nonEmptyString(text);
   const sign = nonEmptyString(signature);
   if (!body && !sign) return null;
 
   return (
-    <SectionShell id="greeting" kicker="Приглашение" title="Дорогие гости!" theme={theme} font={font}>
+    <SectionShell
+      id="greeting"
+      kicker={nonEmptyString(kicker) || 'Приглашение'}
+      title={nonEmptyString(title) || 'Дорогие гости!'}
+      theme={theme}
+      font={font}
+    >
       <div className={`rounded-3xl px-6 py-8 sm:px-8 backdrop-blur-xl shadow-xl ${theme.sheet}`}>
         <Ornament className="mb-6" />
         {body ? (
@@ -139,7 +155,7 @@ export interface CalendarSectionProps extends SectionCommon {
   dateTime: string;
 }
 
-export function CalendarSection({ dateTime, theme, font }: CalendarSectionProps) {
+export function CalendarSection({ dateTime, theme, font, kicker, title }: CalendarSectionProps) {
   const grid = buildCalendarGrid(dateTime);
   if (!grid) return null;
 
@@ -149,8 +165,8 @@ export function CalendarSection({ dateTime, theme, font }: CalendarSectionProps)
   return (
     <SectionShell
       id="calendar"
-      kicker="Сохраните дату"
-      title={`${grid.monthLabel} ${grid.year}`}
+      kicker={nonEmptyString(kicker) || 'Сохраните дату'}
+      title={nonEmptyString(title) || `${grid.monthLabel} ${grid.year}`}
       theme={theme}
       font={font}
     >
@@ -215,16 +231,24 @@ export function CalendarSection({ dateTime, theme, font }: CalendarSectionProps)
 
 export interface VenueSectionProps extends SectionCommon {
   address?: string | null;
+  name?: string | null;
 }
 
-export function VenueSection({ address, theme, font }: VenueSectionProps) {
+export function VenueSection({ address, name, theme, font, kicker, title }: VenueSectionProps) {
   const place = nonEmptyString(address);
-  if (!place) return null;
+  const venueName = nonEmptyString(name);
+  if (!place && !venueName) return null;
 
-  const mapUrl = buildMapUrl(place, 'yandex');
+  const mapUrl = buildMapUrl(place || venueName, 'yandex');
+  const heading = nonEmptyString(title) || venueName;
 
   return (
-    <SectionShell id="venue" kicker="Место проведения" theme={theme} font={font}>
+    <SectionShell
+      id="venue"
+      kicker={nonEmptyString(kicker) || 'Место проведения'}
+      theme={theme}
+      font={font}
+    >
       <div className={`rounded-3xl overflow-hidden backdrop-blur-xl shadow-xl ${theme.card}`}>
         {/* Decorative map illustration. Not a real map: the button below opens one. */}
         <div className="relative h-36 sm:h-44" aria-hidden="true">
@@ -255,26 +279,33 @@ export function VenueSection({ address, theme, font }: VenueSectionProps) {
         </div>
 
         <div className="px-6 pb-7 pt-2">
-          <p className="text-center text-xl sm:text-2xl leading-snug" style={{ fontFamily: font }}>
-            {place}
-          </p>
-          <a
-            href={mapUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`mt-6 flex items-center justify-center gap-2 w-full rounded-2xl px-5 py-3.5 text-sm font-semibold shadow-lg transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] ${theme.accent}`}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M12 21s7-6.3 7-11a7 7 0 10-14 0c0 4.7 7 11 7 11z"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-              <circle cx="12" cy="10" r="2.5" stroke="currentColor" strokeWidth="2" />
-            </svg>
-            Открыть в Яндекс Картах
-          </a>
+          {heading ? (
+            <p className="text-center text-xl sm:text-2xl leading-snug" style={{ fontFamily: font }}>
+              {heading}
+            </p>
+          ) : null}
+          {place && heading !== place ? (
+            <p className={`mt-2 text-center text-sm leading-relaxed ${theme.muted}`}>{place}</p>
+          ) : null}
+          {mapUrl ? (
+            <a
+              href={mapUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`mt-6 flex items-center justify-center gap-2 w-full rounded-2xl px-5 py-3.5 text-sm font-semibold shadow-lg transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] ${theme.accent}`}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M12 21s7-6.3 7-11a7 7 0 10-14 0c0 4.7 7 11 7 11z"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+                <circle cx="12" cy="10" r="2.5" stroke="currentColor" strokeWidth="2" />
+              </svg>
+              Открыть в Яндекс Картах
+            </a>
+          ) : null}
         </div>
       </div>
     </SectionShell>
@@ -290,16 +321,21 @@ export interface OutroSectionProps extends SectionCommon {
   signature?: string | null;
 }
 
-export function OutroSection({ text, signature, theme, font }: OutroSectionProps) {
+export function OutroSection({ text, signature, theme, font, kicker, title }: OutroSectionProps) {
   const body = nonEmptyString(text);
   const sign = nonEmptyString(signature);
 
   return (
-    <SectionShell id="outro" theme={theme} font={font}>
+    <SectionShell
+      id="outro"
+      kicker={nonEmptyString(kicker) || undefined}
+      theme={theme}
+      font={font}
+    >
       <div className="text-center">
         <Ornament className="mb-7" />
         <p className="text-4xl sm:text-5xl leading-tight" style={{ fontFamily: font }}>
-          Ждём вас!
+          {nonEmptyString(title) || 'Ждём вас!'}
         </p>
         {body ? (
           <p className={`mt-5 text-[15px] leading-[1.75] whitespace-pre-line ${theme.muted}`}>

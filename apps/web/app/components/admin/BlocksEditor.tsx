@@ -1,0 +1,245 @@
+'use client';
+
+import { useState } from 'react';
+
+/**
+ * Editor for the invitation block list: visibility, order, heading overrides.
+ * Mirrors BLOCK_META from @code/db, declared locally so the web app does not
+ * need to transpile the db workspace package.
+ *
+ * `essential` blocks cannot be switched off: the invitation breaks without them.
+ * `ready: false` marks blocks whose guest-side section is not built yet, so the
+ * organizer never flips a switch that silently does nothing.
+ */
+export interface BlockRow {
+  kind: string;
+  enabled: boolean;
+  order: number;
+  kicker: string;
+  title: string;
+}
+
+export interface BlocksEditorProps {
+  blocks: BlockRow[];
+  onChange: (blocks: BlockRow[]) => void;
+}
+
+interface Meta {
+  label: string;
+  hint: string;
+  essential: boolean;
+  ready: boolean;
+}
+
+const KIND_ORDER: readonly string[] = [
+  'envelope',
+  'hero',
+  'greeting',
+  'calendar',
+  'venue',
+  'timing',
+  'dressCode',
+  'countdown',
+  'gifts',
+  'format',
+  'transfer',
+  'rsvp',
+  'photoGroup',
+  'outro',
+];
+
+const META: Record<string, Meta> = {
+  envelope: { label: 'Конверт', hint: 'Экран-разблокировка и разрешение на музыку', essential: false, ready: false },
+  hero: { label: 'Обложка', hint: 'Открытка 3:4: заголовок, дата, место', essential: true, ready: true },
+  greeting: { label: 'Обращение', hint: '«Дорогие гости!» и текст приглашения', essential: false, ready: true },
+  calendar: { label: 'Календарь', hint: 'Сетка месяца с выделенной датой', essential: false, ready: true },
+  venue: { label: 'Место', hint: 'Адрес и кнопка карты', essential: false, ready: true },
+  timing: { label: 'Программа дня', hint: 'Тайминг вертикальной лентой', essential: false, ready: true },
+  dressCode: { label: 'Дресс-код', hint: 'Палитра и примеры образов', essential: false, ready: false },
+  countdown: { label: 'Таймер', hint: 'Обратный отсчёт до начала', essential: false, ready: true },
+  gifts: { label: 'Подарки и цветы', hint: 'Пожелания по подаркам', essential: false, ready: false },
+  format: { label: 'Формат', hint: 'Например 18+ или «без детей»', essential: false, ready: false },
+  transfer: { label: 'Трансфер', hint: 'Точка сбора и время', essential: false, ready: false },
+  rsvp: { label: 'Анкета гостя', hint: 'Присутствие и вопросы, без ввода ФИО', essential: true, ready: true },
+  photoGroup: { label: 'Фото-группа', hint: 'Ссылка на чат для фото и видео', essential: false, ready: false },
+  outro: { label: 'Финал', hint: '«Ждём вас!» и подпись', essential: false, ready: true },
+};
+
+function metaOf(kind: string): Meta {
+  return META[kind] ?? { label: kind, hint: '', essential: false, ready: false };
+}
+
+function normalize(blocks: BlockRow[]): BlockRow[] {
+  const known = (Array.isArray(blocks) ? blocks : []).filter(
+    (block) => typeof block?.kind === 'string' && META[block.kind],
+  );
+  const sorted = [...known].sort((a, b) => a.order - b.order);
+  return sorted.map((block, index) => ({
+    kind: block.kind,
+    enabled: metaOf(block.kind).essential ? true : block.enabled === true,
+    order: index,
+    kicker: typeof block.kicker === 'string' ? block.kicker : '',
+    title: typeof block.title === 'string' ? block.title : '',
+  }));
+}
+
+export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
+  const [open, setOpen] = useState<string | null>(null);
+  const rows = normalize(blocks);
+  const activeCount = rows.filter((row) => row.enabled && metaOf(row.kind).ready).length;
+
+  const commit = (next: BlockRow[]) => {
+    onChange(next.map((row, index) => ({ ...row, order: index })));
+  };
+
+  const toggle = (index: number) => {
+    const meta = metaOf(rows[index].kind);
+    if (meta.essential || !meta.ready) return;
+    commit(rows.map((row, i) => (i === index ? { ...row, enabled: !row.enabled } : row)));
+  };
+
+  const move = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= rows.length) return;
+    const next = [...rows];
+    const swap = next[target];
+    next[target] = next[index];
+    next[index] = swap;
+    commit(next);
+  };
+
+  const override = (index: number, patch: Partial<BlockRow>) => {
+    commit(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  };
+
+  return (
+    <div className="w-full">
+      <div className="flex items-end justify-between gap-3 mb-4">
+        <div>
+          <h3 className="text-lg font-bold text-indigo-900">Секции приглашения</h3>
+          <p className="text-xs text-indigo-700/70 mt-0.5">
+            Порядок в списке — порядок на странице гостя
+          </p>
+        </div>
+        <span className="shrink-0 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 tabular-nums">
+          {activeCount} включено
+        </span>
+      </div>
+
+      <ol className="flex flex-col gap-2">
+        {rows.map((row, index) => {
+          const meta = metaOf(row.kind);
+          const locked = meta.essential;
+          const soon = !meta.ready;
+          const on = row.enabled && !soon;
+          const expanded = open === row.kind;
+
+          return (
+            <li
+              key={row.kind}
+              className={`rounded-2xl border bg-white p-3.5 shadow-sm transition ${
+                on ? 'border-indigo-200' : 'border-indigo-100/70'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => toggle(index)}
+                  disabled={locked || soon}
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={meta.label}
+                  className={`shrink-0 relative w-11 h-6 rounded-full transition ${
+                    on ? 'bg-indigo-600' : 'bg-indigo-200/70'
+                  } ${locked || soon ? 'opacity-45 cursor-not-allowed' : 'active:scale-95'}`}
+                >
+                  <span
+                    className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${
+                      on ? 'left-[22px]' : 'left-0.5'
+                    }`}
+                  />
+                </button>
+
+                <div className="flex-1 min-w-0">
+                  <p className="flex items-center gap-2 text-sm font-bold text-indigo-900">
+                    <span className="truncate">{meta.label}</span>
+                    {locked ? (
+                      <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                        обязателен
+                      </span>
+                    ) : null}
+                    {soon ? (
+                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+                        скоро
+                      </span>
+                    ) : null}
+                  </p>
+                  <p className="text-[11px] text-indigo-700/60 truncate">{meta.hint}</p>
+                </div>
+
+                <div className="shrink-0 flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setOpen(expanded ? null : row.kind)}
+                    aria-label="Заголовок"
+                    className={`w-8 h-8 rounded-lg border text-xs font-bold transition ${
+                      row.kicker || row.title
+                        ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                        : 'border-indigo-100 text-indigo-500 hover:bg-indigo-50'
+                    }`}
+                  >
+                    Т
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => move(index, -1)}
+                    disabled={index === 0}
+                    aria-label="Выше"
+                    className="w-8 h-8 rounded-lg border border-indigo-100 text-indigo-700 disabled:opacity-25 hover:bg-indigo-50 active:scale-95 transition"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => move(index, 1)}
+                    disabled={index === rows.length - 1}
+                    aria-label="Ниже"
+                    className="w-8 h-8 rounded-lg border border-indigo-100 text-indigo-700 disabled:opacity-25 hover:bg-indigo-50 active:scale-95 transition"
+                  >
+                    ↓
+                  </button>
+                </div>
+              </div>
+
+              {expanded ? (
+                <div className="mt-3 pt-3 border-t border-indigo-100 flex flex-col gap-2">
+                  <input
+                    type="text"
+                    value={row.kicker}
+                    placeholder="Надзаголовок, например: Сохраните дату"
+                    onChange={(event) => override(index, { kicker: event.target.value })}
+                    className="w-full rounded-xl border border-indigo-200 px-3 py-2 text-xs text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+                  />
+                  <input
+                    type="text"
+                    value={row.title}
+                    placeholder="Заголовок секции"
+                    onChange={(event) => override(index, { title: event.target.value })}
+                    className="w-full rounded-xl border border-indigo-200 px-3 py-2 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+                  />
+                  <p className="text-[11px] text-indigo-700/60">
+                    Пустые поля — заголовки по умолчанию
+                  </p>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+
+      <p className="mt-3 text-[11px] text-indigo-700/60">
+        Секции с пометкой «скоро» появятся в следующих обновлениях
+      </p>
+    </div>
+  );
+}
