@@ -8,8 +8,9 @@ import { useState } from 'react';
  * need to transpile the db workspace package.
  *
  * `essential` blocks cannot be switched off: the invitation breaks without them.
- * `ready: false` marks blocks whose guest-side section is not built yet, so the
- * organizer never flips a switch that silently does nothing.
+ * `ready: false` marks blocks whose guest section is not built yet.
+ * `headings: false` marks blocks that render no heading, so we never show an
+ * override field that would silently do nothing.
  */
 export interface BlockRow {
   kind: string;
@@ -29,44 +30,28 @@ interface Meta {
   hint: string;
   essential: boolean;
   ready: boolean;
+  headings: boolean;
 }
 
-const KIND_ORDER: readonly string[] = [
-  'envelope',
-  'hero',
-  'greeting',
-  'calendar',
-  'venue',
-  'timing',
-  'dressCode',
-  'countdown',
-  'gifts',
-  'format',
-  'transfer',
-  'rsvp',
-  'photoGroup',
-  'outro',
-];
-
 const META: Record<string, Meta> = {
-  envelope: { label: 'Конверт', hint: 'Экран-разблокировка и разрешение на музыку', essential: false, ready: false },
-  hero: { label: 'Обложка', hint: 'Открытка 3:4: заголовок, дата, место', essential: true, ready: true },
-  greeting: { label: 'Обращение', hint: '«Дорогие гости!» и текст приглашения', essential: false, ready: true },
-  calendar: { label: 'Календарь', hint: 'Сетка месяца с выделенной датой', essential: false, ready: true },
-  venue: { label: 'Место', hint: 'Адрес и кнопка карты', essential: false, ready: true },
-  timing: { label: 'Программа дня', hint: 'Тайминг вертикальной лентой', essential: false, ready: true },
-  dressCode: { label: 'Дресс-код', hint: 'Палитра и примеры образов', essential: false, ready: false },
-  countdown: { label: 'Таймер', hint: 'Обратный отсчёт до начала', essential: false, ready: true },
-  gifts: { label: 'Подарки и цветы', hint: 'Пожелания по подаркам', essential: false, ready: false },
-  format: { label: 'Формат', hint: 'Например 18+ или «без детей»', essential: false, ready: false },
-  transfer: { label: 'Трансфер', hint: 'Точка сбора и время', essential: false, ready: false },
-  rsvp: { label: 'Анкета гостя', hint: 'Присутствие и вопросы, без ввода ФИО', essential: true, ready: true },
-  photoGroup: { label: 'Фото-группа', hint: 'Ссылка на чат для фото и видео', essential: false, ready: false },
-  outro: { label: 'Финал', hint: '«Ждём вас!» и подпись', essential: false, ready: true },
+  envelope: { label: 'Конверт', hint: 'Экран-разблокировка и разрешение на музыку', essential: false, ready: false, headings: false },
+  hero: { label: 'Обложка', hint: 'Открытка 3:4: заголовок, дата, место', essential: true, ready: true, headings: true },
+  greeting: { label: 'Обращение', hint: '«Дорогие гости!» и текст приглашения', essential: false, ready: true, headings: true },
+  calendar: { label: 'Календарь', hint: 'Сетка месяца с выделенной датой', essential: false, ready: true, headings: true },
+  venue: { label: 'Место', hint: 'Площадка, адрес и кнопка карты', essential: false, ready: true, headings: true },
+  timing: { label: 'Программа дня', hint: 'Тайминг вертикальной лентой', essential: false, ready: true, headings: true },
+  dressCode: { label: 'Дресс-код', hint: 'Палитра и примеры образов', essential: false, ready: false, headings: false },
+  countdown: { label: 'Таймер', hint: 'Обратный отсчёт до начала', essential: false, ready: true, headings: false },
+  gifts: { label: 'Подарки и цветы', hint: 'Пожелания по подаркам', essential: false, ready: false, headings: false },
+  format: { label: 'Формат', hint: 'Например 18+ или «без детей»', essential: false, ready: false, headings: false },
+  transfer: { label: 'Трансфер', hint: 'Точка сбора и время', essential: false, ready: false, headings: false },
+  rsvp: { label: 'Анкета гостя', hint: 'Присутствие и вопросы, без ввода ФИО', essential: true, ready: true, headings: false },
+  photoGroup: { label: 'Фото-группа', hint: 'Ссылка на чат для фото и видео', essential: false, ready: false, headings: false },
+  outro: { label: 'Финал', hint: '«Ждём вас!» и подпись', essential: false, ready: true, headings: true },
 };
 
 function metaOf(kind: string): Meta {
-  return META[kind] ?? { label: kind, hint: '', essential: false, ready: false };
+  return META[kind] ?? { label: kind, hint: '', essential: false, ready: false, headings: false };
 }
 
 function normalize(blocks: BlockRow[]): BlockRow[] {
@@ -118,7 +103,7 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
         <div>
           <h3 className="text-lg font-bold text-indigo-900">Секции приглашения</h3>
           <p className="text-xs text-indigo-700/70 mt-0.5">
-            Порядок в списке — порядок на странице гостя
+            Включайте нужные и ставьте в своём порядке
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 tabular-nums">
@@ -178,18 +163,20 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
                 </div>
 
                 <div className="shrink-0 flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setOpen(expanded ? null : row.kind)}
-                    aria-label="Заголовок"
-                    className={`w-8 h-8 rounded-lg border text-xs font-bold transition ${
-                      row.kicker || row.title
-                        ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                        : 'border-indigo-100 text-indigo-500 hover:bg-indigo-50'
-                    }`}
-                  >
-                    Т
-                  </button>
+                  {meta.headings && meta.ready ? (
+                    <button
+                      type="button"
+                      onClick={() => setOpen(expanded ? null : row.kind)}
+                      aria-label="Заголовок"
+                      className={`w-8 h-8 rounded-lg border text-xs font-bold transition ${
+                        row.kicker || row.title
+                          ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                          : 'border-indigo-100 text-indigo-500 hover:bg-indigo-50'
+                      }`}
+                    >
+                      Т
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => move(index, -1)}
@@ -211,7 +198,7 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
                 </div>
               </div>
 
-              {expanded ? (
+              {expanded && meta.headings ? (
                 <div className="mt-3 pt-3 border-t border-indigo-100 flex flex-col gap-2">
                   <input
                     type="text"
@@ -238,7 +225,7 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
       </ol>
 
       <p className="mt-3 text-[11px] text-indigo-700/60">
-        Секции с пометкой «скоро» появятся в следующих обновлениях
+        Выключенные секции исчезают у гостя вместе с вкладкой в шапке
       </p>
     </div>
   );
