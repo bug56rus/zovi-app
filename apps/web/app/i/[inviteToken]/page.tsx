@@ -11,19 +11,24 @@ import {
 import CountdownSection from '../../components/invite/Countdown';
 import TimingSection from '../../components/invite/TimingSection';
 import ScrollNav, { type NavSection } from '../../components/invite/ScrollNav';
-import { resolveTheme, resolveFont, nonEmptyString } from '../../lib/invite-ui';
+import {
+  resolveTheme,
+  resolveFont,
+  nonEmptyString,
+  buildCalendarGrid,
+} from '../../lib/invite-ui';
 import { pageStyle } from '../../lib/invite-page-style';
 import RsvpSection, { type RsvpGuest } from './RsvpSection';
 
 /**
  * Guest invitation page.
  *
- * Block-driven: section order, visibility and heading overrides all come from
- * content.blocks[], so what the organizer arranges in the editor is exactly
- * what the guest scrolls through.
+ * Block-driven: order, visibility and heading overrides come from
+ * content.blocks[], so the organizer's arrangement is what the guest scrolls.
  *
- * Local mirrors of the @code/db content model are declared here so the web app
- * does not need to transpile the db workspace package.
+ * IMPORTANT: visibility is decided from DATA, before any element is created.
+ * A React element is always truthy even when the component renders null, so
+ * checking the element would put empty tabs into the navigation.
  */
 
 interface ContentBlockView {
@@ -142,7 +147,6 @@ const NAV_LABELS: Record<string, string> = {
   outro: 'Финал',
 };
 
-/** Fallback for events whose content has no block list yet. */
 const DEFAULT_BLOCKS: ContentBlockView[] = [
   'hero',
   'greeting',
@@ -188,6 +192,29 @@ export default async function InvitePage({ params }: Props) {
   const outroSignature = nonEmptyString(content?.outroSignature);
   const guestList = Array.isArray(guests) ? guests : [];
 
+  const hasGreeting = Boolean(greetingText || greetingSignature);
+  const hasVenue = Boolean(venueName || venueAddress);
+  const hasTiming = timingRows.some(
+    (row) => nonEmptyString(row?.title) || nonEmptyString(row?.time),
+  );
+  const hasDate = buildCalendarGrid(event.dateTime) !== null;
+
+  const hasData = (kind: string): boolean => {
+    switch (kind) {
+      case 'greeting':
+        return hasGreeting;
+      case 'venue':
+        return hasVenue;
+      case 'timing':
+        return hasTiming;
+      case 'calendar':
+      case 'countdown':
+        return hasDate;
+      default:
+        return true;
+    }
+  };
+
   const source = Array.isArray(content?.blocks) && content?.blocks?.length
     ? (content?.blocks as ContentBlockView[])
     : DEFAULT_BLOCKS;
@@ -195,6 +222,7 @@ export default async function InvitePage({ params }: Props) {
   const ordered = source
     .filter((block) => block && IMPLEMENTED.has(block.kind))
     .filter((block) => block.enabled !== false || essential(block.kind))
+    .filter((block) => hasData(block.kind))
     .slice()
     .sort((a, b) => a.order - b.order);
 
@@ -246,9 +274,7 @@ export default async function InvitePage({ params }: Props) {
         );
 
       case 'calendar':
-        return (
-          <CalendarSection dateTime={event.dateTime} theme={theme} font={font} {...heading} />
-        );
+        return <CalendarSection dateTime={event.dateTime} theme={theme} font={font} {...heading} />;
 
       case 'venue':
         return (
@@ -304,11 +330,10 @@ export default async function InvitePage({ params }: Props) {
     }
   };
 
-  const sections: { id: string; node: ReactNode }[] = [];
-  for (const block of ordered) {
-    const node = renderBlock(block);
-    if (node) sections.push({ id: block.kind, node });
-  }
+  const sections = ordered.map((block) => ({
+    id: block.kind,
+    node: renderBlock(block),
+  }));
 
   const nav: NavSection[] = sections.map((section) => ({
     id: section.id,
