@@ -10,13 +10,14 @@ import type { ThemeTokens } from '../../lib/invite-ui';
  * synchronously inside the tap handler — never inside a timeout.
  *
  * The flap is drawn as an SVG triangle instead of a clip-path so the wax seal
- * can grow past the triangle edges without being cut off.
+ * can sit down at the flap tip and overlap the body without being cut off.
  */
 
 const SCRIPT_FONT = 'var(--font-great-vibes)';
 
 const SEAL_SIZE = 'clamp(78px, 27vw, 108px)';
 const SEAL_TEXT = 'clamp(34px, 12vw, 54px)';
+const SEAL_TOP = '82%';
 
 export interface MusicConfig {
   enabled: boolean;
@@ -302,7 +303,10 @@ export default function InviteExperience({
                   />
                 </svg>
 
-                <div className="absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2">
+                <div
+                  className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
+                  style={{ top: SEAL_TOP }}
+                >
                   <span
                     className="zovi-seal-glow absolute -inset-2 rounded-full"
                     style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.30), transparent 70%)' }}
