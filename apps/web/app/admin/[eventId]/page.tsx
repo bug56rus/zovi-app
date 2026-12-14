@@ -6,6 +6,7 @@ import { playClick } from '../../utils/sound';
 import { useTheme } from '../../context/ThemeContext';
 import PreviewCard from '../../components/PreviewCard';
 import CoverPicker from '../../components/CoverPicker';
+import { formatEventDate, formatEventTime, zonedParts } from '../../lib/invite-ui';
 
 const FONT_OPTIONS = [
   { name: 'Montserrat', var: 'var(--font-montserrat)' },
@@ -22,6 +23,31 @@ const fontMap: Record<string, string> = {
   'Great Vibes': 'var(--font-great-vibes)', 'Caveat': 'var(--font-caveat)',
   'Oswald': 'var(--font-oswald)', 'Literata': 'var(--font-literata)', 'Poiret One': 'var(--font-poiret)',
 };
+
+/**
+ * The datetime-local input must show EVENT time, not UTC and not browser time.
+ * toISOString().slice(0,16) used to leak UTC into the field, and parsing the
+ * naive value back shifted every save by the timezone offset.
+ * Moscow has been a fixed UTC+3 since 2014, so an explicit offset is exact.
+ */
+const EVENT_UTC_OFFSET = '+03:00';
+
+function toInputValue(iso: unknown): string {
+  const parts = zonedParts(iso);
+  if (!parts) return '';
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}T${pad(parts.hour)}:${pad(parts.minute)}`;
+}
+
+function fromInputValue(value: string): string {
+  return value ? `${value}:00${EVENT_UTC_OFFSET}` : '';
+}
+
+function dateLine(iso: unknown): string {
+  const time = formatEventTime(iso);
+  const date = formatEventDate(iso);
+  return time ? `${date} · ${time}` : date;
+}
 
 export default function EventDashboard() {
   const { eventId } = useParams();
@@ -62,7 +88,7 @@ export default function EventDashboard() {
         if (!isEditingRef.current) {
           setEditForm({
             title: json.event.title,
-            dateTime: new Date(json.event.dateTime).toISOString().slice(0, 16),
+            dateTime: toInputValue(json.event.dateTime),
             location: json.event.location || '', description: json.event.description || '',
             coverImage: json.event.coverImage || '/covers/party/Party-001.jpg',
             textColor: json.event.textColor || '#000000', fontFamily: json.event.fontFamily || 'Great Vibes',
@@ -85,7 +111,9 @@ export default function EventDashboard() {
     const adminToken = localStorage.getItem(`admin_token_${eventId}`);
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/events/${eventId}`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken as string }, body: JSON.stringify(editForm) 
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken as string },
+        body: JSON.stringify({ ...editForm, dateTime: fromInputValue(editForm.dateTime) })
       });
       if (res.ok) { setIsEditing(false); await fetchEventData(true); } else alert('Ошибка при сохранении');
     } catch (e) { alert('Ошибка сети'); }
@@ -151,6 +179,7 @@ export default function EventDashboard() {
   const maybeCount = invites.filter((i: any) => i.status === 'maybe').length;
 
   const currentFont = fontMap[event.fontFamily] || fontMap['Great Vibes'];
+  const cardColor = event.textColor || '#000000';
 
   return (
     <main className={`min-h-screen p-6 font-sans transition-colors duration-500 ${s.bg}`}>
@@ -159,15 +188,12 @@ export default function EventDashboard() {
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4" onClick={() => { playClick(); setIsPreviewOpen(false); }}>
           <div style={{ containerType: 'inline-size' }} className="relative w-full max-w-md aspect-[3/4] rounded-3xl overflow-hidden shadow-2xl border border-white/20" onClick={(e) => e.stopPropagation()}>
             {event.coverImage && <img src={event.coverImage} alt={event.title} className="absolute inset-0 w-full h-full object-cover" />}
-            
-            {/* УБРАН ГРАДИЕНТ (ЗАТЕМНЕНИЕ) В МОДАЛКЕ */}
 
             <div className="absolute flex flex-col w-[85%]" style={{ left: `${event.textX || 50}%`, top: `${event.textY || 50}%`, transform: 'translate(-50%, -50%)', fontFamily: currentFont }}>
-              <h1 className="text-[8cqw] font-bold mb-[1.5cqw] tracking-tight drop-shadow-md text-center leading-tight" style={{ color: event.textColor || '#000000' }}>{event.title}</h1>
-              <div className="space-y-[1.5cqw] text-[7cqw] font-medium drop-shadow-sm text-center" style={{ color: event.textColor || '#ffffff', opacity: 0.9 }}>
-                <p>{new Date(event.dateTime).toLocaleString('ru-RU')}</p>
+              <h1 className="text-[8cqw] font-bold mb-[1.5cqw] tracking-tight drop-shadow-md text-center leading-tight" style={{ color: cardColor }}>{event.title}</h1>
+              <div className="space-y-[1.5cqw] text-[7cqw] font-medium drop-shadow-sm text-center" style={{ color: cardColor, opacity: 0.95 }}>
+                <p>{dateLine(event.dateTime)}</p>
                 {event.location && <p>📍 {event.location}</p>}
-                {event.description && <p className="mt-[1.5cqw] text-[6cqw] leading-tight">{event.description}</p>}
               </div>
             </div>
 
@@ -184,6 +210,7 @@ export default function EventDashboard() {
                 <input type="text" value={editForm.title} onChange={e => setEditForm({...editForm, title: e.target.value})} className={`text-3xl font-bold w-full border rounded-xl px-3 py-2 focus:outline-none ${s.input}`} />
                 <div className="w-full overflow-hidden">
                   <input type="datetime-local" value={editForm.dateTime} onChange={e => setEditForm({...editForm, dateTime: e.target.value})} className={`w-[100%] max-w-[100%] min-w-0 box-border appearance-none border rounded-xl px-3 py-2 focus:outline-none ${s.input}`} />
+                  <p className={`mt-1 text-xs ${s.textMuted}`}>Время московское (UTC+3)</p>
                 </div>
                 <input type="text" value={editForm.location} onChange={e => setEditForm({...editForm, location: e.target.value})} className={`w-full border rounded-xl px-3 py-2 focus:outline-none ${s.input}`} placeholder="Место" />
                 <textarea value={editForm.description} onChange={e => setEditForm({...editForm, description: e.target.value})} className={`w-full border rounded-xl px-3 py-2 focus:outline-none ${s.input}`} placeholder="Описание" rows={2} />
@@ -225,13 +252,11 @@ export default function EventDashboard() {
                 <div onClick={() => { playClick(); setIsPreviewOpen(true); }} style={{ containerType: 'inline-size' }}
                   className="relative w-full max-w-[260px] aspect-[3/4] rounded-2xl overflow-hidden cursor-pointer group shadow-xl border border-black/10 transition-transform hover:scale-[1.02] mb-4">
                   {event.coverImage && <img src={event.coverImage} alt={event.title} className="absolute inset-0 w-full h-full object-cover" />}
-                  
-                  {/* УБРАН ГРАДИЕНТ (ЗАТЕМНЕНИЕ) В МИНИАТЮРЕ */}
-                  
+
                   <div className="absolute flex flex-col w-[85%]" style={{ left: `${event.textX || 50}%`, top: `${event.textY || 50}%`, transform: 'translate(-50%, -50%)', fontFamily: currentFont }}>
-                    <h1 className="text-[8cqw] font-bold mb-[1.5cqw] drop-shadow-md text-center leading-tight line-clamp-3" style={{ color: event.textColor || '#ffffff' }}>{event.title}</h1>
-                    <p className="text-[7cqw] text-center opacity-90 drop-shadow-sm mt-[1.5cqw]" style={{ color: event.textColor || '#ffffff' }}>
-                      {new Date(event.dateTime).toLocaleString('ru-RU')}
+                    <h1 className="text-[8cqw] font-bold mb-[1.5cqw] drop-shadow-md text-center leading-tight line-clamp-3" style={{ color: cardColor }}>{event.title}</h1>
+                    <p className="text-[7cqw] text-center opacity-90 drop-shadow-sm mt-[1.5cqw]" style={{ color: cardColor }}>
+                      {dateLine(event.dateTime)}
                     </p>
                   </div>
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -252,6 +277,21 @@ export default function EventDashboard() {
               className={`p-3 rounded-full border transition-all ${s.card} ${refreshing ? 'opacity-50' : 'hover:scale-105 active:scale-95'}`}>{refreshing ? '⏳' : '🔄'}</button>
           )}
         </div>
+
+        {!isEditing && (
+          <a
+            href={`/admin/${eventId}/content`}
+            onClick={() => playClick()}
+            className={`flex items-center gap-3 w-full p-4 mb-8 rounded-2xl border transition-all hover:scale-[1.01] active:scale-[0.99] shadow-sm ${s.card}`}
+          >
+            <span className="text-2xl shrink-0">🧩</span>
+            <span className="flex-1 min-w-0 text-left">
+              <span className="block font-semibold">Наполнение приглашения</span>
+              <span className={`block text-xs ${s.textMuted}`}>Секции, программа дня, обращение, место, финал</span>
+            </span>
+            <span className={`shrink-0 text-lg ${s.textMuted}`}>→</span>
+          </a>
+        )}
 
         <div className="grid grid-cols-3 gap-4 mb-8">
           <div className={`p-4 rounded-2xl text-center border ${s.card}`}>
@@ -284,6 +324,7 @@ export default function EventDashboard() {
                   <span className="ml-2">{invite.status === 'going' ? '✅' : invite.status === 'maybe' ? '🤔' : invite.status === 'not_going' ? '❌' : '⏳'}</span>
                 </div>
                 <div className="flex gap-2 text-sm">
+                  <a href={`/i/${invite.inviteToken}`} target="_blank" rel="noopener noreferrer" onClick={() => playClick()} className={`px-3 py-2 font-medium transition-all active:scale-95 ${s.btnSecondary}`}>👁</a>
                   <button onClick={() => copyLink(invite.inviteToken)} className={`px-3 py-2 font-medium transition-all active:scale-95 ${s.btnSecondary}`}>📋</button>
                   <button onClick={() => shareInvite(invite.inviteToken)} className={`px-3 py-2 font-medium transition-all active:scale-95 ${s.btnSecondary}`}>↗</button>
                   <button onClick={() => deleteInvite(invite.id)} className="px-3 py-2 bg-red-500/20 text-red-500 rounded-xl hover:bg-red-500/40 transition-all active:scale-95 font-medium">✕</button>
