@@ -4,25 +4,13 @@ import { useRef, useState } from 'react';
 
 const SCRIPT_FONT = 'var(--font-great-vibes)';
 
-const fontMap: Record<string, string> = {
-  'Montserrat': 'var(--font-montserrat)',
-  'Playfair Display': 'var(--font-playfair)',
-  'Great Vibes': 'var(--font-great-vibes)',
-  'Caveat': 'var(--font-caveat)',
-  'Oswald': 'var(--font-oswald)',
-  'Literata': 'var(--font-literata)',
-  'Poiret One': 'var(--font-poiret)',
-};
-
 export default function PreviewCard({ 
   title, dateTime, location, description, 
-  coverImage, textColor, fontFamily,
+  coverImage, textColor,
   textX = 50, textY = 50, onPositionChange
 }: any) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  
-  const currentFont = fontMap[fontFamily] || fontMap['Great Vibes'];
 
   let displayDate = 'Дата не выбрана';
   if (dateTime) {
@@ -70,7 +58,7 @@ export default function PreviewCard({
 
         <div 
           className={`
-            absolute flex flex-col cursor-grab active:cursor-grabbing w-[85%] p-[3cqw] rounded-xl
+            absolute flex flex-col cursor-grab active:cursor-grabbing w-[88%] p-[3cqw] rounded-xl
             border-2 border-dashed transition-all duration-75
             ${isDragging 
               ? 'border-indigo-400 bg-black/10 scale-105 shadow-2xl z-20' 
@@ -80,7 +68,8 @@ export default function PreviewCard({
             left: `${textX}%`, 
             top: `${textY}%`, 
             transform: 'translate(-50%, -50%)',
-            fontFamily: currentFont,
+            fontFamily: SCRIPT_FONT,
+            color: textColor || '#000000',
           }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -92,20 +81,14 @@ export default function PreviewCard({
             </svg>
           </div>
 
-          <h1 
-            className="text-[13cqw] mb-[2cqw] drop-shadow-md leading-[1.05] text-center pointer-events-none"
-            style={{ color: textColor || '#000000', fontFamily: SCRIPT_FONT }}
-          >
+          <h1 className="text-[14cqw] drop-shadow-md leading-[1.02] text-center pointer-events-none">
             {title || 'Название'}
           </h1>
           
-          <div 
-            className="space-y-[1.5cqw] text-[7cqw] font-medium drop-shadow-sm opacity-90 text-center pointer-events-none"
-            style={{ color: textColor || '#000000' }}
-          >
-            <p>{displayDate}</p>
-            {location && <p>📍 {location}</p>}
-            {description && <p className="mt-[1.5cqw] text-[6cqw] opacity-80 leading-tight">{description}</p>}
+          <div className="mt-[2cqw] text-center drop-shadow-sm pointer-events-none">
+            <p className="text-[9.5cqw] leading-[1.15]">{displayDate}</p>
+            {location && <p className="mt-[1cqw] text-[8.5cqw] leading-[1.15]">📍 {location}</p>}
+            {description && <p className="mt-[1.5cqw] text-[7.5cqw] opacity-85 leading-[1.2]">{description}</p>}
           </div>
         </div>
       </div>

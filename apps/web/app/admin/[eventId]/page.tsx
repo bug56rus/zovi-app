@@ -174,7 +174,6 @@ export default function EventDashboard() {
   const notGoingCount = invites.filter((i: any) => i.status === 'not_going').length;
   const maybeCount = invites.filter((i: any) => i.status === 'maybe').length;
 
-  const currentFont = fontMap[event.fontFamily] || fontMap['Great Vibes'];
   const cardColor = event.textColor || '#000000';
 
   return (
@@ -185,11 +184,11 @@ export default function EventDashboard() {
           <div style={{ containerType: 'inline-size' }} className="relative w-full max-w-md aspect-[3/4] rounded-3xl overflow-hidden shadow-2xl border border-white/20" onClick={(e) => e.stopPropagation()}>
             {event.coverImage && <img src={event.coverImage} alt={event.title} className="absolute inset-0 w-full h-full object-cover" />}
 
-            <div className="absolute flex flex-col w-[85%]" style={{ left: `${event.textX || 50}%`, top: `${event.textY || 50}%`, transform: 'translate(-50%, -50%)', fontFamily: currentFont }}>
-              <h1 className="text-[13cqw] mb-[2cqw] tracking-tight drop-shadow-md text-center leading-[1.05]" style={{ color: cardColor, fontFamily: SCRIPT_FONT }}>{event.title}</h1>
-              <div className="space-y-[1.5cqw] text-[7cqw] font-medium drop-shadow-sm text-center" style={{ color: cardColor, opacity: 0.95 }}>
-                <p>{dateLine(event.dateTime)}</p>
-                {event.location && <p>📍 {event.location}</p>}
+            <div className="absolute flex flex-col w-[88%]" style={{ left: `${event.textX || 50}%`, top: `${event.textY || 50}%`, transform: 'translate(-50%, -50%)', fontFamily: SCRIPT_FONT, color: cardColor }}>
+              <h1 className="text-[14cqw] drop-shadow-md text-center leading-[1.02]">{event.title}</h1>
+              <div className="mt-[2cqw] text-center drop-shadow-sm">
+                <p className="text-[9.5cqw] leading-[1.15]">{dateLine(event.dateTime)}</p>
+                {event.location && <p className="mt-[1cqw] text-[8.5cqw] leading-[1.15]">📍 {event.location}</p>}
               </div>
             </div>
 
@@ -229,14 +228,14 @@ export default function EventDashboard() {
                     </div>
                     <div className="flex flex-col items-center gap-2 flex-1">
                       <select value={editForm.fontFamily} onChange={(e) => { playClick(); setEditForm({ ...editForm, fontFamily: e.target.value }); }}
-                        className={`w-full max-w-[130px] p-3 rounded-xl border text-sm focus:outline-none truncate ${s.input}`}
+                        className={`w-full max-w-[150px] p-3 rounded-xl border text-sm focus:outline-none truncate ${s.input}`}
                         style={{ fontFamily: FONT_OPTIONS.find(f => f.name === editForm.fontFamily)?.var }}>
                         {FONT_OPTIONS.map(font => (<option key={font.name} value={font.name} style={{ fontFamily: font.var }}>{font.name}</option>))}
                       </select>
-                      <span className="text-xs opacity-60">Шрифт даты и места</span>
+                      <span className="text-xs opacity-60">Шрифт заголовков секций</span>
                     </div>
                   </div>
-                  <p className="mt-3 text-xs opacity-60">Название на открытке всегда пишется Great Vibes</p>
+                  <p className="mt-3 text-xs opacity-60">Открытка, дата, место и монограмма пишутся Great Vibes</p>
                 </div>
 
                 <div className="flex gap-2 mt-2">
@@ -250,9 +249,9 @@ export default function EventDashboard() {
                   className="relative w-full max-w-[260px] aspect-[3/4] rounded-2xl overflow-hidden cursor-pointer group shadow-xl border border-black/10 transition-transform hover:scale-[1.02] mb-4">
                   {event.coverImage && <img src={event.coverImage} alt={event.title} className="absolute inset-0 w-full h-full object-cover" />}
 
-                  <div className="absolute flex flex-col w-[85%]" style={{ left: `${event.textX || 50}%`, top: `${event.textY || 50}%`, transform: 'translate(-50%, -50%)', fontFamily: currentFont }}>
-                    <h1 className="text-[13cqw] mb-[2cqw] drop-shadow-md text-center leading-[1.05] line-clamp-3" style={{ color: cardColor, fontFamily: SCRIPT_FONT }}>{event.title}</h1>
-                    <p className="text-[7cqw] text-center opacity-90 drop-shadow-sm mt-[1.5cqw]" style={{ color: cardColor }}>
+                  <div className="absolute flex flex-col w-[88%]" style={{ left: `${event.textX || 50}%`, top: `${event.textY || 50}%`, transform: 'translate(-50%, -50%)', fontFamily: SCRIPT_FONT, color: cardColor }}>
+                    <h1 className="text-[14cqw] drop-shadow-md text-center leading-[1.02] line-clamp-3">{event.title}</h1>
+                    <p className="text-[9.5cqw] text-center drop-shadow-sm mt-[2cqw] leading-[1.15]">
                       {dateLine(event.dateTime)}
                     </p>
                   </div>

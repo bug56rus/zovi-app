@@ -3,10 +3,9 @@ import {
   formatEventDate,
   formatEventTime,
   nonEmptyString,
-  resolveFont,
 } from '../lib/invite-ui';
 
-/** Ceremonial script for the names on the card, independent of the body font. */
+/** The whole card is written in the ceremonial script: title, date and place. */
 const SCRIPT_FONT = 'var(--font-great-vibes)';
 
 export interface InviteCardProps {
@@ -37,7 +36,6 @@ export default function InviteCard({
   location,
   coverImage,
   textColor,
-  fontFamily,
   textX,
   textY,
   className = '',
@@ -46,7 +44,6 @@ export default function InviteCard({
   const place = nonEmptyString(location);
   const cover = nonEmptyString(coverImage);
   const color = nonEmptyString(textColor) || '#000000';
-  const font = resolveFont(fontFamily);
   const x = clampPercent(textX, 50);
   const y = clampPercent(textY, 50);
 
@@ -76,27 +73,22 @@ export default function InviteCard({
       )}
 
       <div
-        className="absolute flex flex-col w-[85%]"
+        className="absolute flex flex-col w-[88%]"
         style={{
           left: `${x}%`,
           top: `${y}%`,
           transform: 'translate(-50%, -50%)',
-          fontFamily: font,
+          fontFamily: SCRIPT_FONT,
+          color,
         }}
       >
-        <h1
-          className="text-[13cqw] mb-[2cqw] tracking-tight drop-shadow-lg text-center leading-[1.05]"
-          style={{ color, fontFamily: SCRIPT_FONT }}
-        >
+        <h1 className="text-[14cqw] drop-shadow-lg text-center leading-[1.02]">
           {heading}
         </h1>
 
-        <div
-          className="space-y-[1.5cqw] text-[7cqw] font-medium drop-shadow-md text-center"
-          style={{ color, opacity: 0.95 }}
-        >
-          <p>{dateLine}</p>
-          {place ? <p>📍 {place}</p> : null}
+        <div className="mt-[2cqw] text-center drop-shadow-md">
+          <p className="text-[9.5cqw] leading-[1.15]">{dateLine}</p>
+          {place ? <p className="mt-[1cqw] text-[8.5cqw] leading-[1.15]">📍 {place}</p> : null}
         </div>
       </div>
     </div>

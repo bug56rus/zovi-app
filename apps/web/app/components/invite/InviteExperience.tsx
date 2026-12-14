@@ -244,18 +244,12 @@ export default function InviteExperience({
                   transform: opening ? 'translateY(-42%)' : 'none',
                   opacity: opening ? 1 : 0.96,
                   boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
+                  fontFamily: SCRIPT_FONT,
                 }}
               >
-                <div className="h-full flex flex-col items-center justify-center gap-1 px-4">
-                  <span className="text-[10px] uppercase tracking-[0.35em] text-neutral-400">
-                    приглашение
-                  </span>
-                  <span
-                    className="text-4xl leading-none text-neutral-800"
-                    style={{ fontFamily: SCRIPT_FONT }}
-                  >
-                    {monogram}
-                  </span>
+                <div className="h-full flex flex-col items-center justify-center px-4 text-neutral-800">
+                  <span className="text-xl leading-none opacity-60">приглашение</span>
+                  <span className="mt-1 text-5xl leading-none">{monogram}</span>
                 </div>
               </div>
 
@@ -286,7 +280,7 @@ export default function InviteExperience({
                     }}
                   >
                     <span
-                      className="text-2xl leading-none"
+                      className="text-3xl leading-none"
                       style={{ fontFamily: SCRIPT_FONT }}
                     >
                       {monogram}
@@ -297,10 +291,13 @@ export default function InviteExperience({
             </div>
           </button>
 
-          <p className={`relative mt-9 text-[11px] uppercase tracking-[0.32em] text-center ${theme.muted}`}>
+          <p
+            className={`relative mt-8 text-3xl leading-none text-center ${theme.muted}`}
+            style={{ fontFamily: SCRIPT_FONT }}
+          >
             {caption}
           </p>
-          <span className={`relative mt-3 ${theme.muted}`} aria-hidden="true">
+          <span className={`relative mt-4 ${theme.muted}`} aria-hidden="true">
             <Spark size={13} className="zovi-env-spark" />
           </span>
         </div>
