@@ -10,6 +10,7 @@ import {
 } from '../../components/invite/StaticSections';
 import CountdownSection from '../../components/invite/Countdown';
 import TimingSection from '../../components/invite/TimingSection';
+import DressCodeSection from '../../components/invite/DressCodeSection';
 import ScrollNav, { type NavSection } from '../../components/invite/ScrollNav';
 import InviteExperience from '../../components/invite/InviteExperience';
 import {
@@ -37,12 +38,21 @@ interface TimingItemView {
   iconKey: string;
 }
 
+interface DressCodeView {
+  palette?: string[];
+  womenText?: string;
+  menText?: string;
+  womenLooks?: string[];
+  menLooks?: string[];
+}
+
 interface InviteContent {
   blocks?: ContentBlockView[];
   greeting?: string;
   greetingSignature?: string;
   venue?: { name?: string; address?: string };
   timing?: TimingItemView[];
+  dressCode?: DressCodeView;
   outro?: string;
   outroSignature?: string;
   music?: {
@@ -82,9 +92,7 @@ async function getEventData(inviteToken: string): Promise<InvitePayload | null> 
   return res.json();
 }
 
-type Props = {
-  params: Promise<{ inviteToken: string }>;
-};
+type Props = { params: Promise<{ inviteToken: string }> };
 
 export async function generateMetadata(
   { params }: Props,
@@ -126,6 +134,7 @@ const IMPLEMENTED: ReadonlySet<string> = new Set([
   'calendar',
   'venue',
   'timing',
+  'dressCode',
   'countdown',
   'rsvp',
   'outro',
@@ -137,6 +146,7 @@ const NAV_LABELS: Record<string, string> = {
   calendar: 'Дата',
   venue: 'Место',
   timing: 'Программа',
+  dressCode: 'Дресс-код',
   countdown: 'Отсчёт',
   rsvp: 'Ответ',
   outro: 'Финал',
@@ -148,6 +158,7 @@ const DEFAULT_BLOCKS: ContentBlockView[] = [
   'calendar',
   'venue',
   'timing',
+  'dressCode',
   'countdown',
   'rsvp',
   'outro',
@@ -155,7 +166,6 @@ const DEFAULT_BLOCKS: ContentBlockView[] = [
 
 const STOP_WORDS: ReadonlySet<string> = new Set(['и', '&', 'and', 'the', 'на', 'в', 'для']);
 
-/** Wedding -> initials of both names, corporate -> company, birthday -> first + last. */
 function initialsOf(title: string): string {
   const words = title
     .split(/\s+/)
@@ -169,6 +179,10 @@ function initialsOf(title: string): string {
 
 function essential(kind: string): boolean {
   return kind === 'hero' || kind === 'rsvp';
+}
+
+function textList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item) => nonEmptyString(item)) : [];
 }
 
 export default async function InvitePage({ params }: Props) {
@@ -201,6 +215,14 @@ export default async function InvitePage({ params }: Props) {
   const outroSignature = nonEmptyString(content?.outroSignature);
   const guestList = Array.isArray(guests) ? guests : [];
 
+  const dressCode = {
+    palette: textList(content?.dressCode?.palette),
+    womenText: nonEmptyString(content?.dressCode?.womenText),
+    menText: nonEmptyString(content?.dressCode?.menText),
+    womenLooks: textList(content?.dressCode?.womenLooks),
+    menLooks: textList(content?.dressCode?.menLooks),
+  };
+
   const envelopeBlock = content?.blocks?.find((block) => block.kind === 'envelope');
   const envelopeEnabled = envelopeBlock?.enabled === true;
   const monogram = nonEmptyString(envelopeBlock?.title) || initialsOf(event.title);
@@ -219,6 +241,11 @@ export default async function InvitePage({ params }: Props) {
   const hasTiming = timingRows.some(
     (row) => nonEmptyString(row?.title) || nonEmptyString(row?.time),
   );
+  const hasDressCode =
+    dressCode.palette.length > 0 ||
+    Boolean(dressCode.womenText || dressCode.menText) ||
+    dressCode.womenLooks.length > 0 ||
+    dressCode.menLooks.length > 0;
   const hasDate = buildCalendarGrid(event.dateTime) !== null;
 
   const hasData = (kind: string): boolean => {
@@ -229,6 +256,8 @@ export default async function InvitePage({ params }: Props) {
         return hasVenue;
       case 'timing':
         return hasTiming;
+      case 'dressCode':
+        return hasDressCode;
       case 'calendar':
       case 'countdown':
         return hasDate;
@@ -313,6 +342,17 @@ export default async function InvitePage({ params }: Props) {
         return (
           <TimingSection
             items={timingRows}
+            theme={theme}
+            font={font}
+            kicker={heading.kicker}
+            title={heading.title}
+          />
+        );
+
+      case 'dressCode':
+        return (
+          <DressCodeSection
+            value={dressCode}
             theme={theme}
             font={font}
             kicker={heading.kicker}

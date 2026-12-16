@@ -2,10 +2,6 @@
 
 import { useState } from 'react';
 
-/**
- * Editor for the invitation block list: visibility, order, heading overrides.
- * For the envelope block the same two fields carry the monogram and its caption.
- */
 export interface BlockRow {
   kind: string;
   enabled: boolean;
@@ -34,7 +30,7 @@ const META: Record<string, Meta> = {
   calendar: { label: 'Календарь', hint: 'Сетка месяца с выделенной датой', essential: false, ready: true, headings: true },
   venue: { label: 'Место', hint: 'Площадка, адрес и кнопка карты', essential: false, ready: true, headings: true },
   timing: { label: 'Программа дня', hint: 'Тайминг рисованной лентой', essential: false, ready: true, headings: true },
-  dressCode: { label: 'Дресс-код', hint: 'Палитра и примеры образов', essential: false, ready: false, headings: false },
+  dressCode: { label: 'Дресс-код', hint: 'Палитра, платья на рейле, образы', essential: false, ready: true, headings: true },
   countdown: { label: 'Таймер', hint: 'Обратный отсчёт до начала', essential: false, ready: true, headings: false },
   gifts: { label: 'Подарки и цветы', hint: 'Пожелания по подаркам', essential: false, ready: false, headings: false },
   format: { label: 'Формат', hint: 'Например 18+ или «без детей»', essential: false, ready: false, headings: false },

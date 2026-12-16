@@ -5,17 +5,7 @@ import { useParams } from 'next/navigation';
 import TimingEditor, { type TimingRow } from '../../../components/admin/TimingEditor';
 import BlocksEditor, { type BlockRow } from '../../../components/admin/BlocksEditor';
 import MusicEditor, { type MusicSettings } from '../../../components/admin/MusicEditor';
-
-/**
- * Content editor for the scroll invitation.
- *
- * Lives on its own route so the working create/edit forms stay untouched.
- * The admin token is read from localStorage, exactly where admin/page.tsx
- * stores it: `admin_token_<eventId>`.
- *
- * The whole content object is kept in state and sent back on save, so fields
- * we do not edit here (dressCode, survey) pass through unchanged.
- */
+import DressCodeEditor, { type DressCodeSettings } from '../../../components/admin/DressCodeEditor';
 
 interface ContentShape {
   blocks: BlockRow[];
@@ -23,6 +13,7 @@ interface ContentShape {
   greetingSignature: string;
   venue: { name: string; address: string; [key: string]: unknown };
   timing: TimingRow[];
+  dressCode: DressCodeSettings;
   outro: string;
   outroSignature: string;
   music: MusicSettings;
@@ -41,9 +32,16 @@ function readVolume(value: unknown): number {
     : 40;
 }
 
+function readList(value: unknown, limit: number): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string').slice(0, limit)
+    : [];
+}
+
 function shape(source: Record<string, unknown>): ContentShape {
   const venue = (source.venue ?? {}) as Record<string, unknown>;
   const music = (source.music ?? {}) as Record<string, unknown>;
+  const dress = (source.dressCode ?? {}) as Record<string, unknown>;
   return {
     ...source,
     blocks: Array.isArray(source.blocks) ? (source.blocks as BlockRow[]) : [],
@@ -51,6 +49,13 @@ function shape(source: Record<string, unknown>): ContentShape {
     greetingSignature: readText(source.greetingSignature),
     venue: { name: '', address: '', ...venue },
     timing: Array.isArray(source.timing) ? (source.timing as TimingRow[]) : [],
+    dressCode: {
+      palette: readList(dress.palette, 10),
+      womenText: readText(dress.womenText),
+      menText: readText(dress.menText),
+      womenLooks: readList(dress.womenLooks, 8),
+      menLooks: readList(dress.menLooks, 8),
+    },
     outro: readText(source.outro),
     outroSignature: readText(source.outroSignature),
     music: {
@@ -262,6 +267,13 @@ export default function ContentEditorPage() {
 
         <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
           <TimingEditor items={content.timing} onChange={(items) => patch({ timing: items })} />
+        </section>
+
+        <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
+          <DressCodeEditor
+            value={content.dressCode}
+            onChange={(dressCode) => patch({ dressCode })}
+          />
         </section>
 
         <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
