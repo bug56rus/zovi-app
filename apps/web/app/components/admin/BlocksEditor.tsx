@@ -21,27 +21,150 @@ interface Meta {
   essential: boolean;
   ready: boolean;
   headings: boolean;
+  kickerExample: string;
+  titleExample: string;
+  kickerFallback: string;
+  titleFallback: string;
+  contentWhere: string;
 }
 
 const META: Record<string, Meta> = {
-  envelope: { label: 'Конверт', hint: 'Экран-разблокировка, он же включает музыку', essential: false, ready: true, headings: true },
-  hero: { label: 'Обложка', hint: 'Открытка 3:4: заголовок, дата, место', essential: true, ready: true, headings: true },
-  greeting: { label: 'Обращение', hint: '«Дорогие гости!» и текст приглашения', essential: false, ready: true, headings: true },
-  calendar: { label: 'Календарь', hint: 'Сетка месяца с выделенной датой', essential: false, ready: true, headings: true },
-  venue: { label: 'Место', hint: 'Площадка, адрес и кнопка карты', essential: false, ready: true, headings: true },
-  timing: { label: 'Программа дня', hint: 'Тайминг рисованной лентой', essential: false, ready: true, headings: true },
-  dressCode: { label: 'Дресс-код', hint: 'Палитра, платья на рейле, образы', essential: false, ready: true, headings: true },
-  countdown: { label: 'Таймер', hint: 'Обратный отсчёт до начала', essential: false, ready: true, headings: false },
-  gifts: { label: 'Подарки и цветы', hint: 'Пожелания по подаркам', essential: false, ready: false, headings: false },
-  format: { label: 'Формат', hint: 'Например 18+ или «без детей»', essential: false, ready: false, headings: false },
-  transfer: { label: 'Трансфер', hint: 'Точка сбора и время', essential: false, ready: false, headings: false },
-  rsvp: { label: 'Анкета гостя', hint: 'Присутствие и вопросы, без ввода ФИО', essential: true, ready: true, headings: false },
-  photoGroup: { label: 'Фото-группа', hint: 'Ссылка на чат для фото и видео', essential: false, ready: false, headings: false },
-  outro: { label: 'Финал', hint: '«Ждём вас!» и подпись', essential: false, ready: true, headings: true },
+  envelope: {
+    label: 'Конверт',
+    hint: 'Экран-разблокировка, он же включает музыку',
+    essential: false, ready: true, headings: true,
+    kickerExample: 'Нажмите на конверт',
+    titleExample: 'О & М',
+    kickerFallback: 'Нажмите на конверт',
+    titleFallback: 'инициалы из названия события',
+    contentWhere: 'Монограмма и подпись задаются прямо здесь',
+  },
+  hero: {
+    label: 'Обложка',
+    hint: 'Открытка 3:4: заголовок, дата, место',
+    essential: true, ready: true, headings: true,
+    kickerExample: 'Приглашение на свадьбу',
+    titleExample: 'Анна и Пётр',
+    kickerFallback: 'без надзаголовка',
+    titleFallback: 'без надписи над открыткой',
+    contentWhere: 'Название, дата, обложка — кнопка «Редактировать» на панели события',
+  },
+  greeting: {
+    label: 'Обращение',
+    hint: '«Дорогие гости!» и текст приглашения',
+    essential: false, ready: true, headings: true,
+    kickerExample: 'Приглашение',
+    titleExample: 'Дорогие родные и близкие!',
+    kickerFallback: 'Приглашение',
+    titleFallback: 'Дорогие гости!',
+    contentWhere: 'Текст и подпись — вкладка «Обращение»',
+  },
+  calendar: {
+    label: 'Календарь',
+    hint: 'Сетка месяца с выделенной датой',
+    essential: false, ready: true, headings: true,
+    kickerExample: 'Сохраните дату',
+    titleExample: '24 декабря',
+    kickerFallback: 'Сохраните дату',
+    titleFallback: 'месяц и год события',
+    contentWhere: 'Дата меняется кнопкой «Редактировать» на панели события',
+  },
+  venue: {
+    label: 'Место',
+    hint: 'Площадка, адрес и кнопка карты',
+    essential: false, ready: true, headings: true,
+    kickerExample: 'Место проведения',
+    titleExample: 'Усадьба Комарово',
+    kickerFallback: 'Место проведения',
+    titleFallback: 'название площадки',
+    contentWhere: 'Название и адрес — вкладка «Место»',
+  },
+  timing: {
+    label: 'Программа дня',
+    hint: 'Тайминг рисованной лентой',
+    essential: false, ready: true, headings: true,
+    kickerExample: 'Программа дня',
+    titleExample: 'Как пройдёт вечер',
+    kickerFallback: 'Программа дня',
+    titleFallback: 'Как пройдёт вечер',
+    contentWhere: 'Пункты и время — вкладка «Программа»',
+  },
+  dressCode: {
+    label: 'Дресс-код',
+    hint: 'Палитра, платья на рейле, образы',
+    essential: false, ready: true, headings: true,
+    kickerExample: 'Дресс-код',
+    titleExample: 'Что надеть',
+    kickerFallback: 'Дресс-код',
+    titleFallback: 'Что надеть',
+    contentWhere: 'Палитра и образы — вкладка «Дресс-код»',
+  },
+  countdown: {
+    label: 'Таймер',
+    hint: 'Обратный отсчёт до начала',
+    essential: false, ready: true, headings: false,
+    kickerExample: '', titleExample: '',
+    kickerFallback: '', titleFallback: '',
+    contentWhere: 'Считает от даты события',
+  },
+  gifts: {
+    label: 'Подарки и цветы',
+    hint: 'Пожелания по подаркам',
+    essential: false, ready: false, headings: false,
+    kickerExample: '', titleExample: '',
+    kickerFallback: '', titleFallback: '',
+    contentWhere: '',
+  },
+  format: {
+    label: 'Формат',
+    hint: 'Например 18+ или «без детей»',
+    essential: false, ready: false, headings: false,
+    kickerExample: '', titleExample: '',
+    kickerFallback: '', titleFallback: '',
+    contentWhere: '',
+  },
+  transfer: {
+    label: 'Трансфер',
+    hint: 'Точка сбора и время',
+    essential: false, ready: false, headings: false,
+    kickerExample: '', titleExample: '',
+    kickerFallback: '', titleFallback: '',
+    contentWhere: '',
+  },
+  rsvp: {
+    label: 'Анкета гостя',
+    hint: 'Присутствие и вопросы, без ввода ФИО',
+    essential: true, ready: true, headings: false,
+    kickerExample: '', titleExample: '',
+    kickerFallback: '', titleFallback: '',
+    contentWhere: 'Ответы гостей видны на панели события',
+  },
+  photoGroup: {
+    label: 'Фото-группа',
+    hint: 'Ссылка на чат для фото и видео',
+    essential: false, ready: false, headings: false,
+    kickerExample: '', titleExample: '',
+    kickerFallback: '', titleFallback: '',
+    contentWhere: '',
+  },
+  outro: {
+    label: 'Финал',
+    hint: '«Ждём вас!» и подпись',
+    essential: false, ready: true, headings: true,
+    kickerExample: 'До встречи',
+    titleExample: 'Ждём вас!',
+    kickerFallback: 'без надзаголовка',
+    titleFallback: 'Ждём вас!',
+    contentWhere: 'Текст и подпись — вкладка «Финал»',
+  },
 };
 
 function metaOf(kind: string): Meta {
-  return META[kind] ?? { label: kind, hint: '', essential: false, ready: false, headings: false };
+  return META[kind] ?? {
+    label: kind, hint: '', essential: false, ready: false, headings: false,
+    kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
+    contentWhere: '',
+  };
 }
 
 function normalize(blocks: BlockRow[]): BlockRow[] {
@@ -93,7 +216,7 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
         <div>
           <h3 className="text-lg font-bold text-indigo-900">Секции приглашения</h3>
           <p className="text-xs text-indigo-700/70 mt-0.5">
-            Включайте нужные и ставьте в своём порядке
+            Включайте нужные, ставьте в своём порядке, меняйте заголовки кнопкой «Т»
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 tabular-nums">
@@ -109,6 +232,7 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
           const on = row.enabled && !soon;
           const expanded = open === row.kind;
           const isEnvelope = row.kind === 'envelope';
+          const customized = row.kicker.length > 0 || row.title.length > 0;
 
           return (
             <li
@@ -149,6 +273,11 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
                         скоро
                       </span>
                     ) : null}
+                    {customized ? (
+                      <span className="shrink-0 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                        свой заголовок
+                      </span>
+                    ) : null}
                   </p>
                   <p className="text-[11px] text-indigo-700/60 truncate">{meta.hint}</p>
                 </div>
@@ -159,8 +288,9 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
                       type="button"
                       onClick={() => setOpen(expanded ? null : row.kind)}
                       aria-label={isEnvelope ? 'Монограмма' : 'Заголовок'}
+                      aria-expanded={expanded}
                       className={`w-8 h-8 rounded-lg border text-xs font-bold transition ${
-                        row.kicker || row.title
+                        customized
                           ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
                           : 'border-indigo-100 text-indigo-500 hover:bg-indigo-50'
                       }`}
@@ -190,26 +320,54 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
               </div>
 
               {expanded && meta.headings ? (
-                <div className="mt-3 pt-3 border-t border-indigo-100 flex flex-col gap-2">
-                  <input
-                    type="text"
-                    value={row.kicker}
-                    placeholder={isEnvelope ? 'Подпись под конвертом' : 'Надзаголовок, например: Сохраните дату'}
-                    onChange={(event) => override(index, { kicker: event.target.value })}
-                    className="w-full rounded-xl border border-indigo-200 px-3 py-2 text-xs text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
-                  />
-                  <input
-                    type="text"
-                    value={row.title}
-                    placeholder={isEnvelope ? 'Монограмма: О & М, ACME, И П' : 'Заголовок секции'}
-                    onChange={(event) => override(index, { title: event.target.value })}
-                    className="w-full rounded-xl border border-indigo-200 px-3 py-2 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
-                  />
-                  <p className="text-[11px] text-indigo-700/60">
-                    {isEnvelope
-                      ? 'Пусто — возьмём первые буквы из названия события'
-                      : 'Пустые поля — заголовки по умолчанию'}
-                  </p>
+                <div className="mt-3 pt-3 border-t border-indigo-100 flex flex-col gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-indigo-900 mb-1">
+                      {isEnvelope ? 'Подпись под конвертом' : 'Надзаголовок'}
+                    </label>
+                    <input
+                      type="text"
+                      value={row.kicker}
+                      placeholder={meta.kickerExample}
+                      onChange={(event) => override(index, { kicker: event.target.value })}
+                      className="w-full rounded-xl border border-indigo-200 px-3 py-2 text-xs text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+                    />
+                    <p className="mt-1 text-[10px] text-indigo-700/60">
+                      Если пусто: {meta.kickerFallback}
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-indigo-900 mb-1">
+                      {isEnvelope ? 'Монограмма на печати' : 'Заголовок секции'}
+                    </label>
+                    <input
+                      type="text"
+                      value={row.title}
+                      placeholder={meta.titleExample}
+                      onChange={(event) => override(index, { title: event.target.value })}
+                      className="w-full rounded-xl border border-indigo-200 px-3 py-2 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+                    />
+                    <p className="mt-1 text-[10px] text-indigo-700/60">
+                      Если пусто: {meta.titleFallback}
+                    </p>
+                  </div>
+
+                  {meta.contentWhere ? (
+                    <p className="rounded-xl bg-indigo-50/70 border border-indigo-100 px-3 py-2 text-[11px] leading-relaxed text-indigo-700">
+                      {meta.contentWhere}
+                    </p>
+                  ) : null}
+
+                  {customized ? (
+                    <button
+                      type="button"
+                      onClick={() => override(index, { kicker: '', title: '' })}
+                      className="self-start rounded-full border border-indigo-200 px-3 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50 active:scale-95 transition"
+                    >
+                      Вернуть заголовки по умолчанию
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </li>
