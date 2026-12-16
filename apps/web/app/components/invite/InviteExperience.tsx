@@ -5,15 +5,11 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { ThemeTokens } from '../../lib/invite-ui';
 
 /**
- * Envelope unlock + soundtrack.
+ * Envelope unlock + soundtrack. The veil and the wax seal take their colours
+ * from the event palette, so the organizer's choice is visible before the tap.
  *
- * The built-in score is synthesised with Web Audio (bell arpeggio over a slow
- * pad, convolution reverb). No mp3 files, no licensing, no network: it works
- * offline and never 404s. An organizer-supplied customUrl takes precedence and
- * falls back to the score if it fails to load.
- *
- * iOS Safari only allows audio inside a user gesture, so the AudioContext is
- * created and resumed synchronously in the tap handler.
+ * iOS Safari rejects audio.play() outside a gesture, so the AudioContext is
+ * created and resumed synchronously inside the tap handler.
  */
 
 const SCRIPT_FONT = 'var(--font-great-vibes)';
@@ -36,13 +32,11 @@ export interface InviteExperienceProps {
   theme: ThemeTokens;
   font: string;
   music: MusicConfig;
+  sealImage: string;
+  veilImage: string;
 }
 
 type Phase = 'closed' | 'opening' | 'open';
-
-/* ------------------------------------------------------------------ */
-/* Generative score                                                    */
-/* ------------------------------------------------------------------ */
 
 const BELLS = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99];
 const PADS: readonly number[][] = [
@@ -176,10 +170,6 @@ function schedule(engine: Engine) {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Motion                                                              */
-/* ------------------------------------------------------------------ */
-
 const CSS = `
   @keyframes zovi-env-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
   .zovi-env-float { animation: zovi-env-float 4.5s ease-in-out infinite; }
@@ -240,6 +230,8 @@ export default function InviteExperience({
   caption,
   theme,
   music,
+  sealImage,
+  veilImage,
 }: InviteExperienceProps) {
   const [phase, setPhase] = useState<Phase>(envelopeEnabled ? 'closed' : 'open');
   const [playing, setPlaying] = useState(false);
@@ -250,6 +242,7 @@ export default function InviteExperience({
   const synthRef = useRef(music.url.length === 0);
   const unlockedRef = useRef(false);
 
+  const musicAvailable = music.enabled && (music.url.length > 0 || synthRef.current);
   const showControl = music.enabled && phase === 'open';
 
   useEffect(() => {
@@ -394,7 +387,7 @@ export default function InviteExperience({
           onClick={toggleSound}
           aria-pressed={playing}
           aria-label={playing ? 'Выключить музыку' : 'Включить музыку'}
-          className={`fixed top-[4.25rem] right-3 z-40 flex items-center gap-2 rounded-full pl-3 pr-3.5 h-11 backdrop-blur-xl shadow-xl border transition-transform active:scale-95 hover:scale-105 ${theme.sheet}`}
+          className={`fixed top-[4.25rem] right-3 z-40 flex items-center gap-2 rounded-full pl-3 pr-3.5 h-11 backdrop-blur-xl shadow-xl border transition-transform active:scale-90 hover:scale-105 ${theme.sheet}`}
         >
           {playing ? (
             <span className={`absolute inset-0 rounded-full ${theme.accentSoft} zovi-env-pulse`} aria-hidden="true" />
@@ -435,10 +428,7 @@ export default function InviteExperience({
           <div
             className="pointer-events-none absolute inset-0"
             aria-hidden="true"
-            style={{
-              backgroundImage:
-                'radial-gradient(60% 45% at 50% 30%, rgba(255,255,255,0.10), transparent 70%), radial-gradient(70% 50% at 50% 100%, rgba(0,0,0,0.28), transparent 70%)',
-            }}
+            style={{ backgroundImage: veilImage }}
           />
 
           {SPARKS.map((spark, index) => (
@@ -534,8 +524,7 @@ export default function InviteExperience({
                     style={{
                       width: SEAL_SIZE,
                       height: SEAL_SIZE,
-                      background:
-                        'radial-gradient(circle at 32% 26%, #5b4750 0%, #2c2027 58%, #171015 100%)',
+                      backgroundImage: sealImage,
                       border: '1px solid rgba(255,255,255,0.30)',
                       boxShadow:
                         '0 10px 24px rgba(0,0,0,0.45), inset 0 2px 6px rgba(255,255,255,0.18), inset 0 -6px 12px rgba(0,0,0,0.45)',

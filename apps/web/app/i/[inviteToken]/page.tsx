@@ -13,14 +13,15 @@ import TimingSection from '../../components/invite/TimingSection';
 import DressCodeSection from '../../components/invite/DressCodeSection';
 import ScrollNav, { type NavSection } from '../../components/invite/ScrollNav';
 import InviteExperience from '../../components/invite/InviteExperience';
-import {
-  resolveTheme,
-  resolveFont,
-  nonEmptyString,
-  buildCalendarGrid,
-} from '../../lib/invite-ui';
-import { pageStyle } from '../../lib/invite-page-style';
+import { resolveFont, nonEmptyString, buildCalendarGrid } from '../../lib/invite-ui';
+import { resolvePalette } from '../../lib/palettes';
 import RsvpSection, { type RsvpGuest } from './RsvpSection';
+
+/**
+ * Guest invitation page, block-driven and palette-driven.
+ * The organizer's palette choice paints the page, the envelope veil and the wax
+ * seal, so it is visible before the guest taps anything.
+ */
 
 interface ContentBlockView {
   kind: string;
@@ -106,12 +107,16 @@ export async function generateMetadata(
 
   const { event } = data;
   const formattedDate = new Date(event.dateTime).toLocaleString('ru-RU');
+  const place =
+    nonEmptyString(event.content?.venue?.address) ||
+    nonEmptyString(event.content?.venue?.name) ||
+    nonEmptyString(event.location);
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://bsbt-d92r-y79f.gw-1a.dockhost.net';
   const ogImageUrl = `${baseUrl}/api/og/${cleanToken}`;
 
   return {
     title: `${event.title} — Приглашение | Зови`,
-    description: `${formattedDate}${event.location ? ` · ${event.location}` : ''}. Подтвердите участие!`,
+    description: `${formattedDate}${place ? ` · ${place}` : ''}. Подтвердите участие!`,
     openGraph: {
       title: event.title,
       description: 'Приглашение на мероприятие. Ждем вас!',
@@ -201,9 +206,9 @@ export default async function InvitePage({ params }: Props) {
   }
 
   const { event, guests } = data;
-  const theme = resolveTheme(event.templateId);
+  const palette = resolvePalette(event.templateId);
+  const theme = palette.tokens;
   const font = resolveFont(event.fontFamily);
-  const style = pageStyle(event.templateId);
   const content = event.content ?? null;
 
   const greetingText = nonEmptyString(content?.greeting) || nonEmptyString(event.description);
@@ -300,7 +305,7 @@ export default async function InvitePage({ params }: Props) {
             <InviteCard
               title={event.title}
               dateTime={event.dateTime}
-              location={event.location}
+              location={venueAddress || venueName}
               coverImage={event.coverImage}
               textColor={event.textColor}
               fontFamily={event.fontFamily}
@@ -403,10 +408,10 @@ export default async function InvitePage({ params }: Props) {
 
   return (
     <main className={`relative min-h-[100dvh] font-sans ${theme.page}`}>
-      <style dangerouslySetInnerHTML={{ __html: style.css }} />
+      <style dangerouslySetInnerHTML={{ __html: palette.css }} />
       <div
         className="pointer-events-none fixed inset-0 z-0"
-        style={{ backgroundImage: style.glow }}
+        style={{ backgroundImage: palette.glowImage }}
         aria-hidden="true"
       />
 
@@ -417,6 +422,8 @@ export default async function InvitePage({ params }: Props) {
         theme={theme}
         font={font}
         music={music}
+        sealImage={palette.sealImage}
+        veilImage={palette.glowImage}
       >
         <ScrollNav sections={nav} theme={theme} />
 
