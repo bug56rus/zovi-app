@@ -1,0 +1,51 @@
+{
+  "project": "Зови (Zovi)",
+  "milestone": "2026-12-24",
+  "phases": {
+    "P1": "Каркас и приватность",
+    "P2": "Скролл-приглашение",
+    "P3": "Конверт и звук",
+    "P4": "Наполнение и редакторы",
+    "P5": "Оформление и палитры",
+    "P6": "Тарифы и продакшен"
+  },
+  "items": [
+    { "id": "memory", "phase": "P1", "title": "PROJECT_MEMORY и согласованный порядок работы", "status": "done", "match": ["project memory", "agreed workflow"] },
+    { "id": "crypto", "phase": "P1", "title": "Шифрование свободных ответов гостя на клиенте", "status": "planned", "note": "Заявлено в модели, не реализовано" },
+
+    { "id": "og", "phase": "P2", "title": "OG-картинка знает про content", "status": "planned" },
+
+    { "id": "envelope", "phase": "P3", "title": "Конверт с сургучной печатью и монограммой", "status": "done", "match": ["envelope", "wax seal"] },
+    { "id": "music", "phase": "P3", "title": "Синтезированный саундтрек и кнопка Музыка/Тихо", "status": "done", "match": ["soundtrack", "music player"] },
+
+    { "id": "adm-tabs", "phase": "P4", "title": "Редактор наполнения на вкладках и восстановление ключа", "status": "done", "match": ["tabbed content editor", "organizer key", "key recovery"] },
+    { "id": "adm-auto", "phase": "P4", "title": "Автовключение секций и баннер скрытых", "status": "done", "match": ["auto-enable blocks"] },
+    { "id": "adm-inline", "phase": "P4", "title": "Наполнение секций прямо внутри блока", "status": "done", "match": ["inline inside blocks list"] },
+    { "id": "adm-music", "phase": "P4", "title": "Редактор звука для организатора", "status": "done", "match": ["soundtrack from content editor"] },
+    { "id": "tim-icons", "phase": "P4", "title": "Единый тонкий набор иконок и тематические подборки", "status": "done", "match": ["icon set", "thematic thin-line", "unified timeline icon"] },
+    { "id": "tim-reveal", "phase": "P4", "title": "Пошаговое появление программы по скроллу", "status": "done", "match": ["timeline reveal", "closing ornament"] },
+    { "id": "dress", "phase": "P4", "title": "Дресс-код: палитра, рейл с платьями, образы", "status": "done", "match": ["dress code"] },
+    { "id": "order", "phase": "P4", "title": "Канонический порядок блоков и кнопка сброса", "status": "done", "match": ["canonical default block order"] },
+    { "id": "dedup", "phase": "P4", "title": "Место и обращение только в наполнении", "status": "done", "match": ["move place and greeting"] },
+    { "id": "create-form", "phase": "P4", "title": "Создание события: название, дата, обложка, палитра", "status": "planned" },
+    { "id": "blk-format", "phase": "P4", "title": "Блок Формат", "status": "planned" },
+    { "id": "blk-gifts", "phase": "P4", "title": "Блок Подарки и цветы", "status": "planned" },
+    { "id": "blk-photo", "phase": "P4", "title": "Блок Фото-группа", "status": "planned" },
+    { "id": "blk-transfer", "phase": "P4", "title": "Блок Трансфер", "status": "planned" },
+    { "id": "survey", "phase": "P4", "title": "Анкета: вопросы из survey, поля-подчёркивания", "status": "planned" },
+
+    { "id": "pal-system", "phase": "P5", "title": "12 палитр с разделением на тарифы", "status": "done", "match": ["palette system", "retier palettes"] },
+    { "id": "pal-picker", "phase": "P5", "title": "Выбор палитры в редакторе события", "status": "done", "match": ["pick event palette"] },
+    { "id": "pal-guest", "phase": "P5", "title": "Гость, конверт и печать в палитре события", "status": "done", "match": ["paint guest page", "guest page, envelope veil"] },
+    { "id": "pal-admin", "phase": "P5", "title": "Админка и наполнение в палитре события", "status": "done", "match": ["palette-driven dashboard", "content editor chrome"] },
+    { "id": "switcher", "phase": "P5", "title": "Снят старый переключатель темы", "status": "done", "match": ["legacy theme switcher"] },
+    { "id": "typo", "phase": "P5", "title": "Читаемая типографика: рукописная открытка, sans текст", "status": "done", "match": ["apply chosen font"] },
+
+    { "id": "docker", "phase": "P6", "title": ".dockerignore: локальные артефакты вне образа", "status": "done", "match": ["docker context"] },
+    { "id": "prod-verify", "phase": "P6", "title": "Проверка прода после палитр и конверта", "status": "planned", "note": "Не подтверждено в браузере" },
+    { "id": "time-verify", "phase": "P6", "title": "Проверка фикса сдвига времени в браузере", "status": "planned", "note": "Не подтверждено в браузере" },
+    { "id": "billing", "phase": "P6", "title": "Тарифы: бесплатно 5 ссылок, подписка снимает лимит", "status": "planned", "note": "Палитры и иконки уже помечены tier" },
+    { "id": "api-prod", "phase": "P6", "title": "API в проде без tsx watch", "status": "planned" }
+  ],
+  "milestones": []
+}
