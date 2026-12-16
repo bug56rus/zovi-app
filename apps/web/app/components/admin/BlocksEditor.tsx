@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 
 export interface BlockRow {
   kind: string;
@@ -13,6 +14,8 @@ export interface BlockRow {
 export interface BlocksEditorProps {
   blocks: BlockRow[];
   onChange: (blocks: BlockRow[]) => void;
+  /** Inline content editor for a block, rendered inside its expanded panel. */
+  renderContent?: (kind: string) => ReactNode;
 }
 
 interface Meta {
@@ -21,149 +24,98 @@ interface Meta {
   essential: boolean;
   ready: boolean;
   headings: boolean;
+  content: boolean;
   kickerExample: string;
   titleExample: string;
   kickerFallback: string;
   titleFallback: string;
-  contentWhere: string;
 }
 
 const META: Record<string, Meta> = {
   envelope: {
-    label: 'Конверт',
-    hint: 'Экран-разблокировка, он же включает музыку',
-    essential: false, ready: true, headings: true,
-    kickerExample: 'Нажмите на конверт',
-    titleExample: 'О & М',
-    kickerFallback: 'Нажмите на конверт',
-    titleFallback: 'инициалы из названия события',
-    contentWhere: 'Монограмма и подпись задаются прямо здесь',
+    label: 'Конверт', hint: 'Экран-разблокировка, он же включает музыку',
+    essential: false, ready: true, headings: true, content: false,
+    kickerExample: 'Нажмите на конверт', titleExample: 'О & М',
+    kickerFallback: 'Нажмите на конверт', titleFallback: 'инициалы из названия события',
   },
   hero: {
-    label: 'Обложка',
-    hint: 'Открытка 3:4: заголовок, дата, место',
-    essential: true, ready: true, headings: true,
-    kickerExample: 'Приглашение на свадьбу',
-    titleExample: 'Анна и Пётр',
-    kickerFallback: 'без надзаголовка',
-    titleFallback: 'без надписи над открыткой',
-    contentWhere: 'Название, дата, обложка — кнопка «Редактировать» на панели события',
+    label: 'Обложка', hint: 'Открытка 3:4: заголовок, дата, место',
+    essential: true, ready: true, headings: true, content: false,
+    kickerExample: 'Приглашение на свадьбу', titleExample: 'Анна и Пётр',
+    kickerFallback: 'без надзаголовка', titleFallback: 'без надписи над открыткой',
   },
   greeting: {
-    label: 'Обращение',
-    hint: '«Дорогие гости!» и текст приглашения',
-    essential: false, ready: true, headings: true,
-    kickerExample: 'Приглашение',
-    titleExample: 'Дорогие родные и близкие!',
-    kickerFallback: 'Приглашение',
-    titleFallback: 'Дорогие гости!',
-    contentWhere: 'Текст и подпись — вкладка «Обращение»',
+    label: 'Обращение', hint: '«Дорогие гости!» и текст приглашения',
+    essential: false, ready: true, headings: true, content: true,
+    kickerExample: 'Приглашение', titleExample: 'Дорогие родные и близкие!',
+    kickerFallback: 'Приглашение', titleFallback: 'Дорогие гости!',
   },
   calendar: {
-    label: 'Календарь',
-    hint: 'Сетка месяца с выделенной датой',
-    essential: false, ready: true, headings: true,
-    kickerExample: 'Сохраните дату',
-    titleExample: '24 декабря',
-    kickerFallback: 'Сохраните дату',
-    titleFallback: 'месяц и год события',
-    contentWhere: 'Дата меняется кнопкой «Редактировать» на панели события',
+    label: 'Календарь', hint: 'Сетка месяца с выделенной датой',
+    essential: false, ready: true, headings: true, content: false,
+    kickerExample: 'Сохраните дату', titleExample: '24 декабря',
+    kickerFallback: 'Сохраните дату', titleFallback: 'месяц и год события',
   },
   venue: {
-    label: 'Место',
-    hint: 'Площадка, адрес и кнопка карты',
-    essential: false, ready: true, headings: true,
-    kickerExample: 'Место проведения',
-    titleExample: 'Усадьба Комарово',
-    kickerFallback: 'Место проведения',
-    titleFallback: 'название площадки',
-    contentWhere: 'Название и адрес — вкладка «Место»',
+    label: 'Место', hint: 'Площадка, адрес и кнопка карты',
+    essential: false, ready: true, headings: true, content: true,
+    kickerExample: 'Место проведения', titleExample: 'Усадьба Комарово',
+    kickerFallback: 'Место проведения', titleFallback: 'название площадки',
   },
   timing: {
-    label: 'Программа дня',
-    hint: 'Тайминг рисованной лентой',
-    essential: false, ready: true, headings: true,
-    kickerExample: 'Программа дня',
-    titleExample: 'Как пройдёт вечер',
-    kickerFallback: 'Программа дня',
-    titleFallback: 'Как пройдёт вечер',
-    contentWhere: 'Пункты и время — вкладка «Программа»',
+    label: 'Программа дня', hint: 'Тайминг рисованной лентой',
+    essential: false, ready: true, headings: true, content: true,
+    kickerExample: 'Программа дня', titleExample: 'Как пройдёт вечер',
+    kickerFallback: 'Программа дня', titleFallback: 'Как пройдёт вечер',
   },
   dressCode: {
-    label: 'Дресс-код',
-    hint: 'Палитра, платья на рейле, образы',
-    essential: false, ready: true, headings: true,
-    kickerExample: 'Дресс-код',
-    titleExample: 'Что надеть',
-    kickerFallback: 'Дресс-код',
-    titleFallback: 'Что надеть',
-    contentWhere: 'Палитра и образы — вкладка «Дресс-код»',
+    label: 'Дресс-код', hint: 'Палитра, платья на рейле, образы',
+    essential: false, ready: true, headings: true, content: true,
+    kickerExample: 'Дресс-код', titleExample: 'Что надеть',
+    kickerFallback: 'Дресс-код', titleFallback: 'Что надеть',
   },
   countdown: {
-    label: 'Таймер',
-    hint: 'Обратный отсчёт до начала',
-    essential: false, ready: true, headings: false,
-    kickerExample: '', titleExample: '',
-    kickerFallback: '', titleFallback: '',
-    contentWhere: 'Считает от даты события',
+    label: 'Таймер', hint: 'Обратный отсчёт до начала',
+    essential: false, ready: true, headings: false, content: false,
+    kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
   },
   gifts: {
-    label: 'Подарки и цветы',
-    hint: 'Пожелания по подаркам',
-    essential: false, ready: false, headings: false,
-    kickerExample: '', titleExample: '',
-    kickerFallback: '', titleFallback: '',
-    contentWhere: '',
+    label: 'Подарки и цветы', hint: 'Пожелания по подаркам',
+    essential: false, ready: false, headings: false, content: false,
+    kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
   },
   format: {
-    label: 'Формат',
-    hint: 'Например 18+ или «без детей»',
-    essential: false, ready: false, headings: false,
-    kickerExample: '', titleExample: '',
-    kickerFallback: '', titleFallback: '',
-    contentWhere: '',
+    label: 'Формат', hint: 'Например 18+ или «без детей»',
+    essential: false, ready: false, headings: false, content: false,
+    kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
   },
   transfer: {
-    label: 'Трансфер',
-    hint: 'Точка сбора и время',
-    essential: false, ready: false, headings: false,
-    kickerExample: '', titleExample: '',
-    kickerFallback: '', titleFallback: '',
-    contentWhere: '',
+    label: 'Трансфер', hint: 'Точка сбора и время',
+    essential: false, ready: false, headings: false, content: false,
+    kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
   },
   rsvp: {
-    label: 'Анкета гостя',
-    hint: 'Присутствие и вопросы, без ввода ФИО',
-    essential: true, ready: true, headings: false,
-    kickerExample: '', titleExample: '',
-    kickerFallback: '', titleFallback: '',
-    contentWhere: 'Ответы гостей видны на панели события',
+    label: 'Анкета гостя', hint: 'Присутствие и вопросы, без ввода ФИО',
+    essential: true, ready: true, headings: false, content: false,
+    kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
   },
   photoGroup: {
-    label: 'Фото-группа',
-    hint: 'Ссылка на чат для фото и видео',
-    essential: false, ready: false, headings: false,
-    kickerExample: '', titleExample: '',
-    kickerFallback: '', titleFallback: '',
-    contentWhere: '',
+    label: 'Фото-группа', hint: 'Ссылка на чат для фото и видео',
+    essential: false, ready: false, headings: false, content: false,
+    kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
   },
   outro: {
-    label: 'Финал',
-    hint: '«Ждём вас!» и подпись',
-    essential: false, ready: true, headings: true,
-    kickerExample: 'До встречи',
-    titleExample: 'Ждём вас!',
-    kickerFallback: 'без надзаголовка',
-    titleFallback: 'Ждём вас!',
-    contentWhere: 'Текст и подпись — вкладка «Финал»',
+    label: 'Финал', hint: '«Ждём вас!» и подпись',
+    essential: false, ready: true, headings: true, content: true,
+    kickerExample: 'До встречи', titleExample: 'Ждём вас!',
+    kickerFallback: 'без надзаголовка', titleFallback: 'Ждём вас!',
   },
 };
 
 function metaOf(kind: string): Meta {
   return META[kind] ?? {
-    label: kind, hint: '', essential: false, ready: false, headings: false,
+    label: kind, hint: '', essential: false, ready: false, headings: false, content: false,
     kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
-    contentWhere: '',
   };
 }
 
@@ -181,8 +133,8 @@ function normalize(blocks: BlockRow[]): BlockRow[] {
   }));
 }
 
-export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
-  const [open, setOpen] = useState<string | null>(null);
+export default function BlocksEditor({ blocks, onChange, renderContent }: BlocksEditorProps) {
+  const [open, setOpen] = useState<string | null>('timing');
   const rows = normalize(blocks);
   const activeCount = rows.filter((row) => row.enabled && metaOf(row.kind).ready).length;
 
@@ -216,7 +168,7 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
         <div>
           <h3 className="text-lg font-bold text-indigo-900">Секции приглашения</h3>
           <p className="text-xs text-indigo-700/70 mt-0.5">
-            Включайте нужные, ставьте в своём порядке, меняйте заголовки кнопкой «Т»
+            Раскройте секцию, чтобы наполнить её и поменять заголовки
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 tabular-nums">
@@ -233,12 +185,14 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
           const expanded = open === row.kind;
           const isEnvelope = row.kind === 'envelope';
           const customized = row.kicker.length > 0 || row.title.length > 0;
+          const canOpen = meta.ready && (meta.headings || meta.content);
+          const inline = expanded && meta.content && renderContent ? renderContent(row.kind) : null;
 
           return (
             <li
               key={row.kind}
               className={`rounded-2xl border bg-white p-3.5 shadow-sm transition ${
-                on ? 'border-indigo-200' : 'border-indigo-100/70'
+                expanded ? 'border-indigo-300 ring-1 ring-indigo-100' : on ? 'border-indigo-200' : 'border-indigo-100/70'
               }`}
             >
               <div className="flex items-center gap-3">
@@ -260,7 +214,12 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
                   />
                 </button>
 
-                <div className="flex-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => canOpen && setOpen(expanded ? null : row.kind)}
+                  disabled={!canOpen}
+                  className="flex-1 min-w-0 text-left disabled:cursor-default"
+                >
                   <p className="flex items-center gap-2 text-sm font-bold text-indigo-900">
                     <span className="truncate">{meta.label}</span>
                     {locked ? (
@@ -280,22 +239,24 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
                     ) : null}
                   </p>
                   <p className="text-[11px] text-indigo-700/60 truncate">{meta.hint}</p>
-                </div>
+                </button>
 
                 <div className="shrink-0 flex items-center gap-1">
-                  {meta.headings && meta.ready ? (
+                  {canOpen ? (
                     <button
                       type="button"
                       onClick={() => setOpen(expanded ? null : row.kind)}
-                      aria-label={isEnvelope ? 'Монограмма' : 'Заголовок'}
+                      aria-label={meta.content ? 'Наполнить секцию' : 'Заголовки'}
                       aria-expanded={expanded}
                       className={`w-8 h-8 rounded-lg border text-xs font-bold transition ${
-                        customized
-                          ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                          : 'border-indigo-100 text-indigo-500 hover:bg-indigo-50'
+                        expanded
+                          ? 'border-indigo-400 bg-indigo-600 text-white'
+                          : customized
+                            ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                            : 'border-indigo-100 text-indigo-500 hover:bg-indigo-50'
                       }`}
                     >
-                      Т
+                      {meta.content ? '✎' : 'Т'}
                     </button>
                   ) : null}
                   <button
@@ -319,54 +280,61 @@ export default function BlocksEditor({ blocks, onChange }: BlocksEditorProps) {
                 </div>
               </div>
 
-              {expanded && meta.headings ? (
-                <div className="mt-3 pt-3 border-t border-indigo-100 flex flex-col gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-indigo-900 mb-1">
-                      {isEnvelope ? 'Подпись под конвертом' : 'Надзаголовок'}
-                    </label>
-                    <input
-                      type="text"
-                      value={row.kicker}
-                      placeholder={meta.kickerExample}
-                      onChange={(event) => override(index, { kicker: event.target.value })}
-                      className="w-full rounded-xl border border-indigo-200 px-3 py-2 text-xs text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
-                    />
-                    <p className="mt-1 text-[10px] text-indigo-700/60">
-                      Если пусто: {meta.kickerFallback}
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-indigo-900 mb-1">
-                      {isEnvelope ? 'Монограмма на печати' : 'Заголовок секции'}
-                    </label>
-                    <input
-                      type="text"
-                      value={row.title}
-                      placeholder={meta.titleExample}
-                      onChange={(event) => override(index, { title: event.target.value })}
-                      className="w-full rounded-xl border border-indigo-200 px-3 py-2 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
-                    />
-                    <p className="mt-1 text-[10px] text-indigo-700/60">
-                      Если пусто: {meta.titleFallback}
-                    </p>
-                  </div>
-
-                  {meta.contentWhere ? (
-                    <p className="rounded-xl bg-indigo-50/70 border border-indigo-100 px-3 py-2 text-[11px] leading-relaxed text-indigo-700">
-                      {meta.contentWhere}
-                    </p>
+              {expanded && canOpen ? (
+                <div className="mt-3 pt-3 border-t border-indigo-100 flex flex-col gap-4">
+                  {inline ? (
+                    <div className="rounded-2xl bg-indigo-50/40 border border-indigo-100 p-4">
+                      {inline}
+                    </div>
                   ) : null}
 
-                  {customized ? (
-                    <button
-                      type="button"
-                      onClick={() => override(index, { kicker: '', title: '' })}
-                      className="self-start rounded-full border border-indigo-200 px-3 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50 active:scale-95 transition"
-                    >
-                      Вернуть заголовки по умолчанию
-                    </button>
+                  {meta.headings ? (
+                    <div className="flex flex-col gap-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700/70">
+                        Заголовки секции
+                      </p>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-indigo-900 mb-1">
+                          {isEnvelope ? 'Подпись под конвертом' : 'Надзаголовок'}
+                        </label>
+                        <input
+                          type="text"
+                          value={row.kicker}
+                          placeholder={meta.kickerExample}
+                          onChange={(event) => override(index, { kicker: event.target.value })}
+                          className="w-full rounded-xl border border-indigo-200 px-3 py-2 text-xs text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+                        />
+                        <p className="mt-1 text-[10px] text-indigo-700/60">
+                          Если пусто: {meta.kickerFallback}
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-indigo-900 mb-1">
+                          {isEnvelope ? 'Монограмма на печати' : 'Заголовок секции'}
+                        </label>
+                        <input
+                          type="text"
+                          value={row.title}
+                          placeholder={meta.titleExample}
+                          onChange={(event) => override(index, { title: event.target.value })}
+                          className="w-full rounded-xl border border-indigo-200 px-3 py-2 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+                        />
+                        <p className="mt-1 text-[10px] text-indigo-700/60">
+                          Если пусто: {meta.titleFallback}
+                        </p>
+                      </div>
+
+                      {customized ? (
+                        <button
+                          type="button"
+                          onClick={() => override(index, { kicker: '', title: '' })}
+                          className="self-start rounded-full border border-indigo-200 px-3 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50 active:scale-95 transition"
+                        >
+                          Вернуть заголовки по умолчанию
+                        </button>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
               ) : null}

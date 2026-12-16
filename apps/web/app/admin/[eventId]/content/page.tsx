@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import TimingEditor, { type TimingRow } from '../../../components/admin/TimingEditor';
 import BlocksEditor, { type BlockRow } from '../../../components/admin/BlocksEditor';
@@ -33,6 +34,8 @@ const TABS: readonly { id: TabId; label: string; icon: string }[] = [
   { id: 'outro', label: 'Финал', icon: '✨' },
   { id: 'music', label: 'Музыка', icon: '🎵' },
 ];
+
+const CONTENT_KINDS: readonly TabId[] = ['greeting', 'timing', 'dressCode', 'venue', 'outro'];
 
 const PAYLOAD_LABELS: Record<string, string> = {
   greeting: 'Обращение',
@@ -154,7 +157,7 @@ function readStoredToken(eventId: string): string {
     );
     if (found) return found.adminToken as string;
   } catch {
-    /* storage unavailable or corrupted */
+    /* storage unavailable */
   }
   return '';
 }
@@ -180,7 +183,7 @@ function persistAccess(
     else list.push(entry);
     window.localStorage.setItem('saved_events', JSON.stringify(list));
   } catch {
-    /* private mode: access still works for this session */
+    /* private mode */
   }
 }
 
@@ -402,9 +405,8 @@ export default function ContentEditorPage() {
             <h1 className="text-xl font-bold text-indigo-900">Нужен ключ организатора</h1>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-indigo-700/80">
-            Ключ хранится только в том браузере, где создавалось событие. Если вы открыли
-            другой браузер или очистили данные сайта — вставьте ключ один раз, и он
-            сохранится здесь.
+            Ключ хранится только в том браузере, где создавалось событие. Вставьте ключ один
+            раз, и он сохранится здесь.
           </p>
 
           <label htmlFor="admin-key" className="mt-5 block text-xs font-semibold text-indigo-900">
@@ -438,19 +440,6 @@ export default function ContentEditorPage() {
           >
             {checking ? 'Проверяем…' : 'Открыть наполнение'}
           </button>
-
-          <div className="mt-5 rounded-2xl bg-indigo-50/70 border border-indigo-100 p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-              Где взять ключ
-            </p>
-            <p className="mt-1.5 text-[12px] leading-relaxed text-indigo-700/80">
-              В браузере, где создавали событие: DevTools → Application → Local Storage →
-              <span className="font-mono"> admin_token_…</span>
-              <br />
-              Или в своей базе: колонка <span className="font-mono">admin_token</span> таблицы
-              <span className="font-mono"> events</span>.
-            </p>
-          </div>
 
           <a
             href="/admin"
@@ -520,16 +509,12 @@ export default function ContentEditorPage() {
     );
   };
 
-  const pane = () => {
-    switch (tab) {
-      case 'blocks':
-        return <BlocksEditor blocks={content.blocks} onChange={(blocks) => patch({ blocks })} />;
-
+  const contentFor = (kind: string): ReactNode => {
+    switch (kind) {
       case 'greeting':
         return (
           <>
-            {stateBar('greeting')}
-            <h3 className="text-lg font-bold text-indigo-900">Обращение</h3>
+            <h3 className="text-base font-bold text-indigo-900">Обращение</h3>
             <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
               Текст под заголовком «Дорогие гости!»
             </p>
@@ -538,42 +523,33 @@ export default function ContentEditorPage() {
               rows={6}
               placeholder="Будем рады видеть вас на нашем празднике"
               onChange={(event) => patch({ greeting: event.target.value })}
-              className="w-full rounded-2xl border border-indigo-200 px-3.5 py-3 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+              className="w-full rounded-2xl border border-indigo-200 bg-white px-3.5 py-3 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
             />
             <input
               type="text"
               value={content.greetingSignature}
               placeholder="Подпись, например: Анна и Пётр"
               onChange={(event) => patch({ greetingSignature: event.target.value })}
-              className="mt-3 w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+              className="mt-3 w-full rounded-2xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
             />
           </>
         );
 
       case 'timing':
-        return (
-          <>
-            {stateBar('timing')}
-            <TimingEditor items={content.timing} onChange={(items) => patch({ timing: items })} />
-          </>
-        );
+        return <TimingEditor items={content.timing} onChange={(items) => patch({ timing: items })} />;
 
       case 'dressCode':
         return (
-          <>
-            {stateBar('dressCode')}
-            <DressCodeEditor
-              value={content.dressCode}
-              onChange={(dressCode) => patch({ dressCode })}
-            />
-          </>
+          <DressCodeEditor
+            value={content.dressCode}
+            onChange={(dressCode) => patch({ dressCode })}
+          />
         );
 
       case 'venue':
         return (
           <>
-            {stateBar('venue')}
-            <h3 className="text-lg font-bold text-indigo-900">Место</h3>
+            <h3 className="text-base font-bold text-indigo-900">Место</h3>
             <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
               Название показывается заголовком, адрес уходит в кнопку карты
             </p>
@@ -582,14 +558,14 @@ export default function ContentEditorPage() {
               value={content.venue.name}
               placeholder="Название площадки"
               onChange={(event) => patch({ venue: { ...content.venue, name: event.target.value } })}
-              className="w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+              className="w-full rounded-2xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
             />
             <input
               type="text"
               value={content.venue.address}
               placeholder="Адрес для карты"
               onChange={(event) => patch({ venue: { ...content.venue, address: event.target.value } })}
-              className="mt-3 w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+              className="mt-3 w-full rounded-2xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
             />
           </>
         );
@@ -597,8 +573,7 @@ export default function ContentEditorPage() {
       case 'outro':
         return (
           <>
-            {stateBar('outro')}
-            <h3 className="text-lg font-bold text-indigo-900">Финал</h3>
+            <h3 className="text-base font-bold text-indigo-900">Финал</h3>
             <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
               Текст под заголовком «Ждём вас!»
             </p>
@@ -607,24 +582,42 @@ export default function ContentEditorPage() {
               rows={4}
               placeholder="Обнимаем и очень ждём"
               onChange={(event) => patch({ outro: event.target.value })}
-              className="w-full rounded-2xl border border-indigo-200 px-3.5 py-3 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+              className="w-full rounded-2xl border border-indigo-200 bg-white px-3.5 py-3 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
             />
             <input
               type="text"
               value={content.outroSignature}
               placeholder="Подпись"
               onChange={(event) => patch({ outroSignature: event.target.value })}
-              className="mt-3 w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+              className="mt-3 w-full rounded-2xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
             />
           </>
         );
 
-      case 'music':
-        return <MusicEditor value={content.music} onChange={(music) => patch({ music })} />;
-
       default:
         return null;
     }
+  };
+
+  const pane = () => {
+    if (tab === 'blocks') {
+      return (
+        <BlocksEditor
+          blocks={content.blocks}
+          onChange={(blocks) => patch({ blocks })}
+          renderContent={(kind) => (CONTENT_KINDS.includes(kind as TabId) ? contentFor(kind) : null)}
+        />
+      );
+    }
+    if (tab === 'music') {
+      return <MusicEditor value={content.music} onChange={(music) => patch({ music })} />;
+    }
+    return (
+      <>
+        {stateBar(tab)}
+        {contentFor(tab)}
+      </>
+    );
   };
 
   return (
