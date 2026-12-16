@@ -372,7 +372,7 @@ interface BlockSeed {
   enabled: boolean;
 }
 
-const DEFAULT_BLOCK_SEEDS: readonly BlockSeed[] = [
+const DEFAULT_BLOCK_SEEDS: readonly { kind: BlockKind; enabled: boolean }[] = [
   { kind: 'envelope', enabled: true },
   { kind: 'hero', enabled: true },
   { kind: 'greeting', enabled: true },
@@ -380,13 +380,13 @@ const DEFAULT_BLOCK_SEEDS: readonly BlockSeed[] = [
   { kind: 'venue', enabled: true },
   { kind: 'timing', enabled: true },
   { kind: 'dressCode', enabled: false },
-  { kind: 'countdown', enabled: true },
-  { kind: 'gifts', enabled: false },
-  { kind: 'format', enabled: false },
-  { kind: 'transfer', enabled: false },
   { kind: 'rsvp', enabled: true },
+  { kind: 'format', enabled: false },
+  { kind: 'gifts', enabled: false },
   { kind: 'photoGroup', enabled: false },
+  { kind: 'transfer', enabled: false },
   { kind: 'outro', enabled: true },
+  { kind: 'countdown', enabled: true },
 ];
 
 export function emptyContent(): EventContent {

@@ -18,6 +18,24 @@ export interface BlocksEditorProps {
   renderContent?: (kind: string) => ReactNode;
 }
 
+/** Canonical default order, mirrors DEFAULT_BLOCK_SEEDS in @code/db. */
+export const DEFAULT_ORDER: readonly string[] = [
+  'envelope',
+  'hero',
+  'greeting',
+  'calendar',
+  'venue',
+  'timing',
+  'dressCode',
+  'rsvp',
+  'format',
+  'gifts',
+  'photoGroup',
+  'transfer',
+  'outro',
+  'countdown',
+];
+
 interface Meta {
   label: string;
   hint: string;
@@ -74,9 +92,14 @@ const META: Record<string, Meta> = {
     kickerExample: 'Дресс-код', titleExample: 'Что надеть',
     kickerFallback: 'Дресс-код', titleFallback: 'Что надеть',
   },
-  countdown: {
-    label: 'Таймер', hint: 'Обратный отсчёт до начала',
-    essential: false, ready: true, headings: false, content: false,
+  rsvp: {
+    label: 'Анкета гостя', hint: 'Присутствие и вопросы, без ввода ФИО',
+    essential: true, ready: true, headings: false, content: false,
+    kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
+  },
+  format: {
+    label: 'Формат', hint: 'Например 18+ или «без детей»',
+    essential: false, ready: false, headings: false, content: false,
     kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
   },
   gifts: {
@@ -84,8 +107,8 @@ const META: Record<string, Meta> = {
     essential: false, ready: false, headings: false, content: false,
     kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
   },
-  format: {
-    label: 'Формат', hint: 'Например 18+ или «без детей»',
+  photoGroup: {
+    label: 'Фото-группа', hint: 'Ссылка на чат для фото и видео',
     essential: false, ready: false, headings: false, content: false,
     kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
   },
@@ -94,21 +117,16 @@ const META: Record<string, Meta> = {
     essential: false, ready: false, headings: false, content: false,
     kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
   },
-  rsvp: {
-    label: 'Анкета гостя', hint: 'Присутствие и вопросы, без ввода ФИО',
-    essential: true, ready: true, headings: false, content: false,
-    kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
-  },
-  photoGroup: {
-    label: 'Фото-группа', hint: 'Ссылка на чат для фото и видео',
-    essential: false, ready: false, headings: false, content: false,
-    kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
-  },
   outro: {
     label: 'Финал', hint: '«Ждём вас!» и подпись',
     essential: false, ready: true, headings: true, content: true,
     kickerExample: 'До встречи', titleExample: 'Ждём вас!',
     kickerFallback: 'без надзаголовка', titleFallback: 'Ждём вас!',
+  },
+  countdown: {
+    label: 'Таймер', hint: 'Обратный отсчёт до начала',
+    essential: false, ready: true, headings: false, content: false,
+    kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
   },
 };
 
@@ -134,9 +152,10 @@ function normalize(blocks: BlockRow[]): BlockRow[] {
 }
 
 export default function BlocksEditor({ blocks, onChange, renderContent }: BlocksEditorProps) {
-  const [open, setOpen] = useState<string | null>('timing');
+  const [open, setOpen] = useState<string | null>(null);
   const rows = normalize(blocks);
   const activeCount = rows.filter((row) => row.enabled && metaOf(row.kind).ready).length;
+  const isDefaultOrder = rows.every((row, index) => row.kind === DEFAULT_ORDER[index]);
 
   const commit = (next: BlockRow[]) => {
     onChange(next.map((row, index) => ({ ...row, order: index })));
@@ -162,9 +181,22 @@ export default function BlocksEditor({ blocks, onChange, renderContent }: Blocks
     commit(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   };
 
+  const resetOrder = () => {
+    const byKind = new Map(rows.map((row) => [row.kind, row]));
+    const next: BlockRow[] = [];
+    for (const kind of DEFAULT_ORDER) {
+      const row = byKind.get(kind);
+      if (row) next.push(row);
+    }
+    for (const row of rows) {
+      if (!DEFAULT_ORDER.includes(row.kind)) next.push(row);
+    }
+    commit(next);
+  };
+
   return (
     <div className="w-full">
-      <div className="flex items-end justify-between gap-3 mb-4">
+      <div className="flex items-end justify-between gap-3 mb-3">
         <div>
           <h3 className="text-lg font-bold text-indigo-900">Секции приглашения</h3>
           <p className="text-xs text-indigo-700/70 mt-0.5">
@@ -173,6 +205,20 @@ export default function BlocksEditor({ blocks, onChange, renderContent }: Blocks
         </div>
         <span className="shrink-0 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 tabular-nums">
           {activeCount} включено
+        </span>
+      </div>
+
+      <div className="mb-4 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={resetOrder}
+          disabled={isDefaultOrder}
+          className="rounded-full border border-indigo-200 bg-white px-3.5 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50 active:scale-95 disabled:opacity-40 transition"
+        >
+          ↺ Порядок по умолчанию
+        </button>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-700/50">
+          {isDefaultOrder ? 'порядок по умолчанию' : 'порядок изменён'}
         </span>
       </div>
 
@@ -221,6 +267,9 @@ export default function BlocksEditor({ blocks, onChange, renderContent }: Blocks
                   className="flex-1 min-w-0 text-left disabled:cursor-default"
                 >
                   <p className="flex items-center gap-2 text-sm font-bold text-indigo-900">
+                    <span className="shrink-0 text-[10px] font-bold text-indigo-400 tabular-nums">
+                      {index + 1}
+                    </span>
                     <span className="truncate">{meta.label}</span>
                     {locked ? (
                       <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">

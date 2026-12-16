@@ -164,9 +164,9 @@ const DEFAULT_BLOCKS: ContentBlockView[] = [
   'venue',
   'timing',
   'dressCode',
-  'countdown',
   'rsvp',
   'outro',
+  'countdown',
 ].map((kind, order) => ({ kind, enabled: true, order, kicker: '', title: '' }));
 
 const STOP_WORDS: ReadonlySet<string> = new Set(['и', '&', 'and', 'the', 'на', 'в', 'для']);
