@@ -9,6 +9,7 @@ import PalettePicker from '../../components/admin/PalettePicker';
 import { formatEventDate, formatEventTime, zonedParts } from '../../lib/invite-ui';
 import { resolvePalette } from '../../lib/palettes';
 
+const SCRIPT_FONT = 'var(--font-great-vibes)';
 const EVENT_UTC_OFFSET = '+03:00';
 
 const FONT_OPTIONS = [
@@ -225,7 +226,7 @@ export default function EventDashboard() {
           <div className={`relative w-full max-w-md rounded-[28px] p-3 shadow-2xl ${activePalette.tokens.page}`} style={{ backgroundImage: activePalette.glowImage }} onClick={(e) => e.stopPropagation()}>
             <div style={{ containerType: 'inline-size' }} className="relative w-full aspect-[3/4] rounded-3xl overflow-hidden border border-black/10">
               {event.coverImage && <img src={event.coverImage} alt={event.title} className="absolute inset-0 w-full h-full object-cover" />}
-              <div className="absolute flex flex-col w-[88%]" style={{ left: `${event.textX || 50}%`, top: `${event.textY || 50}%`, transform: 'translate(-50%, -50%)', fontFamily: currentFont, color: cardColor }}>
+              <div className="absolute flex flex-col w-[88%]" style={{ left: `${event.textX || 50}%`, top: `${event.textY || 50}%`, transform: 'translate(-50%, -50%)', fontFamily: SCRIPT_FONT, color: cardColor }}>
                 <h1 className="text-[14cqw] drop-shadow-md text-center leading-[1.02]">{event.title}</h1>
                 <div className="mt-[2cqw] text-center drop-shadow-sm">
                   <p className="text-[9.5cqw] leading-[1.15]">{dateLine(event.dateTime)}</p>
@@ -294,10 +295,10 @@ export default function EventDashboard() {
                       style={{ fontFamily: FONT_OPTIONS.find(f => f.name === editForm.fontFamily)?.var }}>
                       {FONT_OPTIONS.map(font => (<option key={font.name} value={font.name} style={{ fontFamily: font.var }}>{font.name}</option>))}
                     </select>
-                    <span className="text-xs opacity-60">Шрифт всего приглашения</span>
+                    <span className="text-xs opacity-60">Шрифт заголовков секций</span>
                   </div>
                 </div>
-                <p className="mt-3 text-xs opacity-60">Выбранный шрифт применяется ко всему приглашению: открытка, секции, тексты и монограмма</p>
+                <p className="mt-3 text-xs opacity-60">Открытка, дата, место и монограмма пишутся Great Vibes</p>
               </div>
 
               <div className={`rounded-2xl border p-4 text-sm ${card}`}>
@@ -316,7 +317,7 @@ export default function EventDashboard() {
                 <div onClick={() => { playClick(); setIsPreviewOpen(true); }} style={{ containerType: 'inline-size' }}
                   className="relative w-full aspect-[3/4] rounded-2xl overflow-hidden cursor-pointer group shadow-lg border border-black/10 transition-transform hover:scale-[1.02]">
                   {event.coverImage && <img src={event.coverImage} alt={event.title} className="absolute inset-0 w-full h-full object-cover" />}
-                  <div className="absolute flex flex-col w-[88%]" style={{ left: `${event.textX || 50}%`, top: `${event.textY || 50}%`, transform: 'translate(-50%, -50%)', fontFamily: currentFont, color: cardColor }}>
+                  <div className="absolute flex flex-col w-[88%]" style={{ left: `${event.textX || 50}%`, top: `${event.textY || 50}%`, transform: 'translate(-50%, -50%)', fontFamily: SCRIPT_FONT, color: cardColor }}>
                     <h1 className="text-[14cqw] drop-shadow-md text-center leading-[1.02] line-clamp-3">{event.title}</h1>
                     <p className="text-[9.5cqw] text-center drop-shadow-sm mt-[2cqw] leading-[1.15]">{dateLine(event.dateTime)}</p>
                   </div>
@@ -341,7 +342,7 @@ export default function EventDashboard() {
             <span className="text-2xl shrink-0">🧩</span>
             <span className="flex-1 min-w-0 text-left">
               <span className="block font-semibold">Наполнение приглашения</span>
-              <span className={`block text-xs ${muted}`}>Программа дня, дресс-код, место, музыка</span>
+              <span className={`block text-xs ${muted}`}>Секции, программа дня, дресс-код, место, музыка</span>
             </span>
             <span className={`shrink-0 text-lg ${muted}`}>→</span>
           </a>
