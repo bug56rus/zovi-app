@@ -6,7 +6,11 @@ import { TimingIcon } from './TimingIcons';
 
 /**
  * "Программа дня" — alternating timeline revealed step by step when the guest
- * scrolls to it: heading, then icon, then its connector, then the next icon.
+ * scrolls to it: heading, then icon, then its connector, then the next icon,
+ * and finally the closing ornament.
+ *
+ * Pacing is deliberately slow and ceremonial. Each animation finishes before
+ * the next step begins, so nothing overlaps.
  *
  * Reveal is armed on the client only, so server HTML and a no-JS visitor see
  * the whole timeline. Reduced motion shows everything at once. The sequence
@@ -30,21 +34,32 @@ export interface TimingSectionProps {
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-const HEADING_MS = 300;
-const ICON_MS = 380;
-const PATH_MS = 480;
+const HEADING_MS = 750;
+const ICON_MS = 900;
+const PATH_MS = 1150;
 
 function trim(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
 const CSS = `
-  @keyframes zovi-tl-pop { from { opacity: 0; transform: translateY(14px) scale(.92); } to { opacity: 1; transform: none; } }
-  .zovi-tl-pop { animation: zovi-tl-pop .5s cubic-bezier(.22,1,.36,1) both; }
-  @keyframes zovi-tl-text { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  .zovi-tl-text { animation: zovi-tl-text .45s cubic-bezier(.22,1,.36,1) both; }
-  @keyframes zovi-tl-draw { from { stroke-dashoffset: 130; opacity: 0; } 25% { opacity: .4; } to { stroke-dashoffset: 0; opacity: .4; } }
-  .zovi-tl-draw { stroke-dasharray: 130; animation: zovi-tl-draw .48s ease-out both; }
+  @keyframes zovi-tl-pop {
+    from { opacity: 0; transform: translateY(18px) scale(.88); }
+    60% { opacity: 1; }
+    to { opacity: 1; transform: none; }
+  }
+  .zovi-tl-pop { animation: zovi-tl-pop .8s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes zovi-tl-text {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+  .zovi-tl-text { animation: zovi-tl-text .7s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes zovi-tl-draw {
+    from { stroke-dashoffset: 130; opacity: 0; }
+    30% { opacity: .4; }
+    to { stroke-dashoffset: 0; opacity: .4; }
+  }
+  .zovi-tl-draw { stroke-dasharray: 130; animation: zovi-tl-draw 1.05s cubic-bezier(.4,0,.2,1) both; }
   @keyframes zovi-tl-twinkle { 0%,100% { opacity: .2; transform: scale(.8); } 50% { opacity: .85; transform: scale(1.15); } }
   .zovi-tl-spark { animation: zovi-tl-twinkle 3.4s ease-in-out infinite; }
   .zovi-tl-wait { opacity: 0; }
@@ -81,7 +96,9 @@ export default function TimingSection({
     (item) => trim(item?.title) || trim(item?.time),
   );
 
-  const total = rows.length > 0 ? rows.length * 2 : 0;
+  const ornamentIndex = rows.length * 2;
+  const total = rows.length > 0 ? ornamentIndex + 1 : 0;
+
   const [armed, setArmed] = useState(false);
   const [step, setStep] = useState(0);
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -107,13 +124,18 @@ export default function TimingSection({
 
     let disposed = false;
 
+    // Delay before element `index` appears: heading dwell, icon, or connector.
+    const delayFor = (index: number) => {
+      if (index === 1) return HEADING_MS;
+      if (index === ornamentIndex) return ICON_MS;
+      return index % 2 === 1 ? ICON_MS : PATH_MS;
+    };
+
     const advance = (next: number) => {
       if (disposed) return;
       setStep(next);
       if (next >= total) return;
-      const upcomingIcon = next === 0 || next % 2 === 1;
-      const delay = next === 0 ? HEADING_MS : upcomingIcon ? ICON_MS : PATH_MS;
-      timerRef.current = window.setTimeout(() => advance(next + 1), delay);
+      timerRef.current = window.setTimeout(() => advance(next + 1), delayFor(next));
     };
 
     const run = () => {
@@ -137,7 +159,7 @@ export default function TimingSection({
           observer.disconnect();
         }
       },
-      { threshold: 0.2, rootMargin: '0px 0px -10% 0px' },
+      { threshold: 0.15, rootMargin: '0px 0px -8% 0px' },
     );
     observer.observe(node);
 
@@ -149,15 +171,14 @@ export default function TimingSection({
         timerRef.current = null;
       }
     };
-  }, [armed, total]);
+  }, [armed, total, ornamentIndex]);
 
   if (rows.length === 0) return null;
 
   const heading = trim(title) || 'Как пройдёт мероприятие';
   const label = trim(kicker) || 'Программа дня';
 
-  const shown = (index: number) => !armed || step > index;
-  const anim = (index: number, cls: string) => (armed && step > index ? cls : undefined);
+  const anim = (index: number, cls: string) => (armed && step > index ? cls : '');
   const wait = (index: number) => (armed && step <= index ? 'zovi-tl-wait' : '');
 
   return (
@@ -168,7 +189,7 @@ export default function TimingSection({
     >
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
 
-      <div className={`${anim(0, 'zovi-tl-pop') ?? ''} ${wait(0)}`}>
+      <div className={`${anim(0, 'zovi-tl-pop')} ${wait(0)}`}>
         <p className={`text-center text-[10px] font-semibold uppercase tracking-[0.3em] mb-4 ${theme.muted}`}>
           {label}
         </p>
@@ -192,7 +213,7 @@ export default function TimingSection({
           const pathStep = 2 + index * 2;
 
           const body = (
-            <div className={`${left ? 'text-right' : 'text-left'} ${anim(iconStep, 'zovi-tl-text') ?? ''} ${wait(iconStep)}`}>
+            <div className={`${left ? 'text-right' : 'text-left'} ${anim(iconStep, 'zovi-tl-text')} ${wait(iconStep)}`}>
               {time ? (
                 <p className="text-[13px] font-semibold tabular-nums tracking-[0.08em] opacity-80">
                   {time}
@@ -214,7 +235,7 @@ export default function TimingSection({
               <div className="grid grid-cols-[1fr_3.5rem_1fr] items-center gap-2">
                 <div>{left ? body : null}</div>
 
-                <div className={`relative flex items-center justify-center ${anim(iconStep, 'zovi-tl-pop') ?? ''} ${wait(iconStep)}`}>
+                <div className={`relative flex items-center justify-center ${anim(iconStep, 'zovi-tl-pop')} ${wait(iconStep)}`}>
                   <span
                     className={`absolute w-14 h-14 rounded-full blur-md opacity-60 ${theme.accentSoft}`}
                     aria-hidden="true"
@@ -240,7 +261,7 @@ export default function TimingSection({
                 <div className="flex justify-center" aria-hidden="true">
                   <svg width="56" height="62" viewBox="0 0 56 62" fill="none">
                     <path
-                      className={shown(pathStep) ? 'zovi-tl-draw' : 'zovi-tl-wait'}
+                      className={armed && step > pathStep ? 'zovi-tl-draw' : 'zovi-tl-wait'}
                       d={left ? 'M28 2C46 16 10 30 28 60' : 'M28 2C10 16 46 30 28 60'}
                       stroke="currentColor"
                       strokeWidth="1.1"
@@ -255,7 +276,10 @@ export default function TimingSection({
         })}
       </ol>
 
-      <div className={`flex items-center justify-center gap-3 mt-8 ${theme.muted} ${anim(total, 'zovi-tl-pop') ?? ''}`} aria-hidden="true">
+      <div
+        className={`flex items-center justify-center gap-3 mt-8 ${theme.muted} ${anim(ornamentIndex, 'zovi-tl-pop')} ${wait(ornamentIndex)}`}
+        aria-hidden="true"
+      >
         <span className="h-px w-8 bg-current opacity-25" />
         <Spark className="zovi-tl-spark opacity-50" size={10} />
         <Spark className="zovi-tl-spark opacity-70" size={13} />
