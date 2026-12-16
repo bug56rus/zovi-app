@@ -22,6 +22,16 @@ interface ContentShape {
 
 const API = process.env.NEXT_PUBLIC_API_URL || '';
 
+const PAYLOAD_LABELS: Record<string, string> = {
+  greeting: 'Обращение',
+  timing: 'Программа дня',
+  dressCode: 'Дресс-код',
+  venue: 'Место',
+  outro: 'Финал',
+};
+
+const PAYLOAD_KINDS = Object.keys(PAYLOAD_LABELS);
+
 function readText(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
@@ -36,6 +46,52 @@ function readList(value: unknown, limit: number): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === 'string').slice(0, limit)
     : [];
+}
+
+function filled(value: string): boolean {
+  return value.trim().length > 0;
+}
+
+function filledList(items: string[]): boolean {
+  return items.some((item) => item.trim().length > 0);
+}
+
+/** Does this block have anything worth showing to a guest? */
+function hasPayload(content: ContentShape, kind: string): boolean {
+  switch (kind) {
+    case 'greeting':
+      return filled(content.greeting) || filled(content.greetingSignature);
+    case 'timing':
+      return content.timing.some((row) => filled(row.title) || filled(row.time));
+    case 'dressCode':
+      return (
+        content.dressCode.palette.length > 0 ||
+        filled(content.dressCode.womenText) ||
+        filled(content.dressCode.menText) ||
+        filledList(content.dressCode.womenLooks) ||
+        filledList(content.dressCode.menLooks)
+      );
+    case 'venue':
+      return filled(content.venue.name) || filled(content.venue.address);
+    case 'outro':
+      return filled(content.outro) || filled(content.outroSignature);
+    default:
+      return false;
+  }
+}
+
+function isEnabled(content: ContentShape, kind: string): boolean {
+  return content.blocks.find((block) => block.kind === kind)?.enabled === true;
+}
+
+function withEnabled(content: ContentShape, kinds: string[]): ContentShape {
+  if (kinds.length === 0) return content;
+  return {
+    ...content,
+    blocks: content.blocks.map((block) =>
+      kinds.includes(block.kind) ? { ...block, enabled: true } : block,
+    ),
+  };
 }
 
 function shape(source: Record<string, unknown>): ContentShape {
@@ -81,6 +137,7 @@ export default function ContentEditorPage() {
   const [baseline, setBaseline] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [justEnabled, setJustEnabled] = useState<string[]>([]);
 
   useEffect(() => {
     if (!eventId) return;
@@ -132,10 +189,39 @@ export default function ContentEditorPage() {
     };
   }, [eventId]);
 
+  /**
+   * Filling a section turns it on: an organizer who picked a palette must not
+   * end up with an invisible guest section and no explanation.
+   */
   const patch = useCallback((changes: Partial<ContentShape>) => {
-    setContent((current) => (current ? { ...current, ...changes } : current));
+    setContent((current) => {
+      if (!current) return current;
+      const next = { ...current, ...changes };
+      const gained = PAYLOAD_KINDS.filter(
+        (kind) => !hasPayload(current, kind) && hasPayload(next, kind) && !isEnabled(next, kind),
+      );
+      if (gained.length > 0) setJustEnabled(gained);
+      return withEnabled(next, gained);
+    });
     setSaved(false);
   }, []);
+
+  const setBlock = useCallback(
+    (kind: string, enabled: boolean) => {
+      setContent((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          blocks: current.blocks.map((block) =>
+            block.kind === kind ? { ...block, enabled } : block,
+          ),
+        };
+      });
+      setJustEnabled((list) => list.filter((item) => item !== kind));
+      setSaved(false);
+    },
+    [],
+  );
 
   const save = useCallback(async () => {
     if (!content || saving) return;
@@ -153,6 +239,7 @@ export default function ContentEditorPage() {
       setContent(shaped);
       setBaseline(JSON.stringify(shaped));
       setSaved(true);
+      setJustEnabled([]);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Ошибка сохранения');
     } finally {
@@ -177,6 +264,7 @@ export default function ContentEditorPage() {
     if (!baseline) return;
     setContent(JSON.parse(baseline) as ContentShape);
     setSaved(false);
+    setJustEnabled([]);
     setError('');
   };
 
@@ -205,6 +293,38 @@ export default function ContentEditorPage() {
     );
   }
 
+  const hidden = PAYLOAD_KINDS.filter(
+    (kind) => hasPayload(content, kind) && !isEnabled(content, kind),
+  );
+
+  const stateBar = (kind: string) => {
+    const on = isEnabled(content, kind);
+    const fresh = justEnabled.includes(kind);
+    return (
+      <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-indigo-100">
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
+            on ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+          }`}
+        >
+          <span className={`w-1.5 h-1.5 rounded-full ${on ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+          {on ? (fresh ? 'включена только что' : 'секция включена') : 'гость не увидит'}
+        </span>
+        <button
+          type="button"
+          onClick={() => setBlock(kind, !on)}
+          className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold transition active:scale-95 ${
+            on
+              ? 'border border-indigo-200 text-indigo-700 hover:bg-indigo-50'
+              : 'bg-indigo-600 text-white shadow hover:bg-indigo-700'
+          }`}
+        >
+          {on ? 'Выключить' : 'Включить'}
+        </button>
+      </div>
+    );
+  };
+
   return (
     <main className="min-h-[100dvh] bg-gradient-to-br from-amber-50 to-pink-50 pb-28">
       <style
@@ -216,6 +336,9 @@ export default function ContentEditorPage() {
             body::-webkit-scrollbar-track { background: #fdf2f8; }
             body::-webkit-scrollbar-thumb { background: #a5b4fc; border-radius: 999px; border: 2px solid #fdf2f8; }
             body::-webkit-scrollbar-thumb:hover { background: #6366f1; }
+            @keyframes zovi-note-in { from { opacity:0; transform: translateY(-8px); } to { opacity:1; transform:none; } }
+            .zovi-note-in { animation: zovi-note-in .35s cubic-bezier(.22,1,.36,1) both; }
+            @media (prefers-reduced-motion: reduce) { .zovi-note-in { animation: none; } }
           `,
         }}
       />
@@ -240,11 +363,52 @@ export default function ContentEditorPage() {
       </header>
 
       <div className="mx-auto max-w-2xl px-4 pt-6 flex flex-col gap-6">
+        {hidden.length > 0 ? (
+          <div className="zovi-note-in rounded-3xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
+            <div className="flex items-start gap-3">
+              <span className="text-xl shrink-0">👁</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-amber-900">
+                  Наполнение есть, но секции выключены
+                </p>
+                <p className="text-xs text-amber-800/80 mt-1">
+                  {hidden.map((kind) => PAYLOAD_LABELS[kind]).join(', ')} — гость их не увидит,
+                  пока вы их не включите
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {hidden.map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      onClick={() => setBlock(kind, true)}
+                      className="rounded-full border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100 active:scale-95 transition"
+                    >
+                      Включить «{PAYLOAD_LABELS[kind]}»
+                    </button>
+                  ))}
+                  {hidden.length > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hidden.forEach((kind) => setBlock(kind, true));
+                      }}
+                      className="rounded-full bg-amber-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow hover:bg-amber-700 active:scale-95 transition"
+                    >
+                      Включить все
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
           <BlocksEditor blocks={content.blocks} onChange={(blocks) => patch({ blocks })} />
         </section>
 
         <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
+          {stateBar('greeting')}
           <h3 className="text-lg font-bold text-indigo-900">Обращение</h3>
           <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
             Текст под заголовком «Дорогие гости!»
@@ -266,10 +430,12 @@ export default function ContentEditorPage() {
         </section>
 
         <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
+          {stateBar('timing')}
           <TimingEditor items={content.timing} onChange={(items) => patch({ timing: items })} />
         </section>
 
         <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
+          {stateBar('dressCode')}
           <DressCodeEditor
             value={content.dressCode}
             onChange={(dressCode) => patch({ dressCode })}
@@ -277,6 +443,7 @@ export default function ContentEditorPage() {
         </section>
 
         <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
+          {stateBar('venue')}
           <h3 className="text-lg font-bold text-indigo-900">Место</h3>
           <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
             Название показывается заголовком, адрес уходит в кнопку карты
@@ -298,6 +465,7 @@ export default function ContentEditorPage() {
         </section>
 
         <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
+          {stateBar('outro')}
           <h3 className="text-lg font-bold text-indigo-900">Финал</h3>
           <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
             Текст под заголовком «Ждём вас!»
