@@ -65,8 +65,8 @@ const META: Record<string, Meta> = {
   timing: {
     label: 'Программа дня', hint: 'Тайминг рисованной лентой',
     essential: false, ready: true, headings: true, content: true,
-    kickerExample: 'Программа дня', titleExample: 'Как пройдёт вечер',
-    kickerFallback: 'Программа дня', titleFallback: 'Как пройдёт вечер',
+    kickerExample: 'Программа дня', titleExample: 'Как пройдёт мероприятие',
+    kickerFallback: 'Программа дня', titleFallback: 'Как пройдёт мероприятие',
   },
   dressCode: {
     label: 'Дресс-код', hint: 'Палитра, платья на рейле, образы',

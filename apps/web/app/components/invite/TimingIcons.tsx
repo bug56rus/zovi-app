@@ -1,8 +1,9 @@
 /**
  * Timeline icon set: thin geometric line art, 24x24 grid, 1.25 stroke,
  * round caps and joins, no fills, no decorative dots.
- * Grouped by event category. Keys match TIMING_ICON_KEYS in @code/db.
- * Guest section and admin picker render the same shapes from this one file.
+ * Thematic sets are curated shortcuts; the "all" set exposes every icon.
+ * `access` is kept for the future free/subscription split and does not gate now.
+ * Keys match TIMING_ICON_KEYS in @code/db.
  */
 export interface TimingIconMeta {
   key: string;
@@ -40,31 +41,35 @@ export const TIMING_ICONS: readonly TimingIconMeta[] = [
 export interface TimingIconGroup {
   id: string;
   label: string;
-  access: 'free' | 'subscription';
+  access: 'free' | 'subscription' | 'open';
   note: string;
   keys: readonly string[];
 }
 
 export const TIMING_ICON_GROUPS: readonly TimingIconGroup[] = [
   {
-    id: 'wedding', label: 'Свадьба', access: 'subscription', note: 'подписка · больше 5 ссылок',
-    keys: ['ceremony', 'toast', 'bouquet', 'banquet', 'cake', 'dance', 'photo', 'music', 'gift', 'finish'],
+    id: 'wedding', label: 'Свадьба', access: 'subscription', note: 'подборка свадьбы · все иконки открыты',
+    keys: ['ceremony', 'toast', 'bouquet', 'banquet', 'cake', 'dance', 'photo', 'music', 'gift', 'transfer', 'gathering', 'speech', 'coffee', 'fireworks', 'finish'],
   },
   {
-    id: 'birthday', label: 'День рождения', access: 'free', note: 'бесплатно · до 5 ссылок',
-    keys: ['cake', 'candles', 'balloons', 'surprise', 'gift', 'karaoke', 'confetti', 'dance', 'photo', 'finish'],
+    id: 'birthday', label: 'День рождения', access: 'free', note: 'подборка дня рождения · все иконки открыты',
+    keys: ['cake', 'candles', 'balloons', 'surprise', 'gift', 'karaoke', 'confetti', 'dance', 'photo', 'music', 'gathering', 'transfer', 'cocktail', 'fireworks', 'finish'],
   },
   {
-    id: 'party', label: 'Вечеринка', access: 'free', note: 'бесплатно · до 5 ссылок',
-    keys: ['gathering', 'cocktail', 'dj', 'dance', 'karaoke', 'confetti', 'fireworks', 'music', 'photo', 'finish'],
+    id: 'party', label: 'Вечеринка', access: 'free', note: 'подборка вечеринки · все иконки открыты',
+    keys: ['gathering', 'cocktail', 'dj', 'dance', 'karaoke', 'confetti', 'fireworks', 'music', 'photo', 'toast', 'banquet', 'transfer', 'gift', 'speech', 'finish'],
   },
   {
-    id: 'anniversary', label: 'Юбилей', access: 'free', note: 'бесплатно · до 5 ссылок',
-    keys: ['medal', 'speech', 'toast', 'banquet', 'cake', 'gathering', 'photo', 'music', 'gift', 'finish'],
+    id: 'anniversary', label: 'Юбилей', access: 'free', note: 'подборка юбилея · все иконки открыты',
+    keys: ['medal', 'speech', 'toast', 'banquet', 'cake', 'gathering', 'photo', 'music', 'gift', 'transfer', 'coffee', 'networking', 'candles', 'fireworks', 'finish'],
   },
   {
-    id: 'corporate', label: 'Корпоратив', access: 'subscription', note: 'подписка · больше 5 ссылок',
-    keys: ['gathering', 'keynote', 'coffee', 'networking', 'medal', 'banquet', 'transfer', 'speech', 'photo', 'finish'],
+    id: 'corporate', label: 'Корпоратив', access: 'subscription', note: 'подборка корпоратива · все иконки открыты',
+    keys: ['gathering', 'keynote', 'coffee', 'networking', 'medal', 'banquet', 'transfer', 'speech', 'photo', 'music', 'toast', 'gift', 'cocktail', 'fireworks', 'finish'],
+  },
+  {
+    id: 'all', label: 'Все', access: 'open', note: '25 иконок · сейчас доступно всё',
+    keys: TIMING_ICONS.map((icon) => icon.key),
   },
 ];
 
@@ -73,7 +78,9 @@ export function timingIconLabel(key: string): string {
 }
 
 export function groupForIcon(key: string): string {
-  return TIMING_ICON_GROUPS.find((group) => group.keys.includes(key))?.id ?? 'wedding';
+  return (
+    TIMING_ICON_GROUPS.find((group) => group.id !== 'all' && group.keys.includes(key))?.id ?? 'all'
+  );
 }
 
 function Shape({ iconKey }: { iconKey: string }) {
