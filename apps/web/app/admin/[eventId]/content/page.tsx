@@ -22,6 +22,18 @@ interface ContentShape {
 
 const API = process.env.NEXT_PUBLIC_API_URL || '';
 
+type TabId = 'blocks' | 'greeting' | 'timing' | 'dressCode' | 'venue' | 'outro' | 'music';
+
+const TABS: readonly { id: TabId; label: string; icon: string }[] = [
+  { id: 'blocks', label: 'Секции', icon: '🧩' },
+  { id: 'greeting', label: 'Обращение', icon: '✉️' },
+  { id: 'timing', label: 'Программа', icon: '🕒' },
+  { id: 'dressCode', label: 'Дресс-код', icon: '🎨' },
+  { id: 'venue', label: 'Место', icon: '📍' },
+  { id: 'outro', label: 'Финал', icon: '✨' },
+  { id: 'music', label: 'Музыка', icon: '🎵' },
+];
+
 const PAYLOAD_LABELS: Record<string, string> = {
   greeting: 'Обращение',
   timing: 'Программа дня',
@@ -31,6 +43,14 @@ const PAYLOAD_LABELS: Record<string, string> = {
 };
 
 const PAYLOAD_KINDS = Object.keys(PAYLOAD_LABELS);
+
+const TAB_FOR_KIND: Record<string, TabId> = {
+  greeting: 'greeting',
+  timing: 'timing',
+  dressCode: 'dressCode',
+  venue: 'venue',
+  outro: 'outro',
+};
 
 function readText(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -56,7 +76,6 @@ function filledList(items: string[]): boolean {
   return items.some((item) => item.trim().length > 0);
 }
 
-/** Does this block have anything worth showing to a guest? */
 function hasPayload(content: ContentShape, kind: string): boolean {
   switch (kind) {
     case 'greeting':
@@ -123,6 +142,22 @@ function shape(source: Record<string, unknown>): ContentShape {
   };
 }
 
+const CSS = `
+  html { scroll-behavior: smooth; }
+  body { scrollbar-width: thin; scrollbar-color: #a5b4fc #fdf2f8; }
+  body::-webkit-scrollbar { width: 10px; }
+  body::-webkit-scrollbar-track { background: #fdf2f8; }
+  body::-webkit-scrollbar-thumb { background: #a5b4fc; border-radius: 999px; border: 2px solid #fdf2f8; }
+  body::-webkit-scrollbar-thumb:hover { background: #6366f1; }
+  .zovi-tabrail { scrollbar-width: none; -ms-overflow-style: none; }
+  .zovi-tabrail::-webkit-scrollbar { height: 0; }
+  @keyframes zovi-pane { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .zovi-pane { animation: zovi-pane .32s cubic-bezier(.22,1,.36,1) both; }
+  @keyframes zovi-note-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+  .zovi-note-in { animation: zovi-note-in .35s cubic-bezier(.22,1,.36,1) both; }
+  @media (prefers-reduced-motion: reduce) { .zovi-pane, .zovi-note-in { animation: none; } }
+`;
+
 export default function ContentEditorPage() {
   const params = useParams();
   const raw = params?.eventId;
@@ -138,6 +173,7 @@ export default function ContentEditorPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [justEnabled, setJustEnabled] = useState<string[]>([]);
+  const [tab, setTab] = useState<TabId>('blocks');
 
   useEffect(() => {
     if (!eventId) return;
@@ -189,10 +225,6 @@ export default function ContentEditorPage() {
     };
   }, [eventId]);
 
-  /**
-   * Filling a section turns it on: an organizer who picked a palette must not
-   * end up with an invisible guest section and no explanation.
-   */
   const patch = useCallback((changes: Partial<ContentShape>) => {
     setContent((current) => {
       if (!current) return current;
@@ -206,22 +238,19 @@ export default function ContentEditorPage() {
     setSaved(false);
   }, []);
 
-  const setBlock = useCallback(
-    (kind: string, enabled: boolean) => {
-      setContent((current) => {
-        if (!current) return current;
-        return {
-          ...current,
-          blocks: current.blocks.map((block) =>
-            block.kind === kind ? { ...block, enabled } : block,
-          ),
-        };
-      });
-      setJustEnabled((list) => list.filter((item) => item !== kind));
-      setSaved(false);
-    },
-    [],
-  );
+  const setBlock = useCallback((kind: string, enabled: boolean) => {
+    setContent((current) => {
+      if (!current) return current;
+      return {
+        ...current,
+        blocks: current.blocks.map((block) =>
+          block.kind === kind ? { ...block, enabled } : block,
+        ),
+      };
+    });
+    setJustEnabled((list) => list.filter((item) => item !== kind));
+    setSaved(false);
+  }, []);
 
   const save = useCallback(async () => {
     if (!content || saving) return;
@@ -297,6 +326,13 @@ export default function ContentEditorPage() {
     (kind) => hasPayload(content, kind) && !isEnabled(content, kind),
   );
 
+  const dotFor = (id: TabId): string => {
+    if (id === 'blocks') return 'bg-indigo-400';
+    if (id === 'music') return content.music.enabled ? 'bg-emerald-500' : 'bg-slate-300';
+    if (!hasPayload(content, id)) return 'bg-slate-300';
+    return isEnabled(content, id) ? 'bg-emerald-500' : 'bg-amber-500';
+  };
+
   const stateBar = (kind: string) => {
     const on = isEnabled(content, kind);
     const fresh = justEnabled.includes(kind);
@@ -325,25 +361,118 @@ export default function ContentEditorPage() {
     );
   };
 
+  const pane = () => {
+    switch (tab) {
+      case 'blocks':
+        return <BlocksEditor blocks={content.blocks} onChange={(blocks) => patch({ blocks })} />;
+
+      case 'greeting':
+        return (
+          <>
+            {stateBar('greeting')}
+            <h3 className="text-lg font-bold text-indigo-900">Обращение</h3>
+            <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
+              Текст под заголовком «Дорогие гости!»
+            </p>
+            <textarea
+              value={content.greeting}
+              rows={6}
+              placeholder="Будем рады видеть вас на нашем празднике"
+              onChange={(event) => patch({ greeting: event.target.value })}
+              className="w-full rounded-2xl border border-indigo-200 px-3.5 py-3 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+            />
+            <input
+              type="text"
+              value={content.greetingSignature}
+              placeholder="Подпись, например: Анна и Пётр"
+              onChange={(event) => patch({ greetingSignature: event.target.value })}
+              className="mt-3 w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+            />
+          </>
+        );
+
+      case 'timing':
+        return (
+          <>
+            {stateBar('timing')}
+            <TimingEditor items={content.timing} onChange={(items) => patch({ timing: items })} />
+          </>
+        );
+
+      case 'dressCode':
+        return (
+          <>
+            {stateBar('dressCode')}
+            <DressCodeEditor
+              value={content.dressCode}
+              onChange={(dressCode) => patch({ dressCode })}
+            />
+          </>
+        );
+
+      case 'venue':
+        return (
+          <>
+            {stateBar('venue')}
+            <h3 className="text-lg font-bold text-indigo-900">Место</h3>
+            <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
+              Название показывается заголовком, адрес уходит в кнопку карты
+            </p>
+            <input
+              type="text"
+              value={content.venue.name}
+              placeholder="Название площадки"
+              onChange={(event) => patch({ venue: { ...content.venue, name: event.target.value } })}
+              className="w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+            />
+            <input
+              type="text"
+              value={content.venue.address}
+              placeholder="Адрес для карты"
+              onChange={(event) => patch({ venue: { ...content.venue, address: event.target.value } })}
+              className="mt-3 w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+            />
+          </>
+        );
+
+      case 'outro':
+        return (
+          <>
+            {stateBar('outro')}
+            <h3 className="text-lg font-bold text-indigo-900">Финал</h3>
+            <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
+              Текст под заголовком «Ждём вас!»
+            </p>
+            <textarea
+              value={content.outro}
+              rows={4}
+              placeholder="Обнимаем и очень ждём"
+              onChange={(event) => patch({ outro: event.target.value })}
+              className="w-full rounded-2xl border border-indigo-200 px-3.5 py-3 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+            />
+            <input
+              type="text"
+              value={content.outroSignature}
+              placeholder="Подпись"
+              onChange={(event) => patch({ outroSignature: event.target.value })}
+              className="mt-3 w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+            />
+          </>
+        );
+
+      case 'music':
+        return <MusicEditor value={content.music} onChange={(music) => patch({ music })} />;
+
+      default:
+        return null;
+    }
+  };
+
   return (
     <main className="min-h-[100dvh] bg-gradient-to-br from-amber-50 to-pink-50 pb-28">
-      <style
-        dangerouslySetInnerHTML={{
-          __html: `
-            html { scroll-behavior: smooth; }
-            body { scrollbar-width: thin; scrollbar-color: #a5b4fc #fdf2f8; }
-            body::-webkit-scrollbar { width: 10px; }
-            body::-webkit-scrollbar-track { background: #fdf2f8; }
-            body::-webkit-scrollbar-thumb { background: #a5b4fc; border-radius: 999px; border: 2px solid #fdf2f8; }
-            body::-webkit-scrollbar-thumb:hover { background: #6366f1; }
-            @keyframes zovi-note-in { from { opacity:0; transform: translateY(-8px); } to { opacity:1; transform:none; } }
-            .zovi-note-in { animation: zovi-note-in .35s cubic-bezier(.22,1,.36,1) both; }
-            @media (prefers-reduced-motion: reduce) { .zovi-note-in { animation: none; } }
-          `,
-        }}
-      />
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
 
-      <header className="sticky top-0 z-20 backdrop-blur-xl bg-white/80 border-b border-white">
+      <div className="sticky top-0 z-20 backdrop-blur-xl bg-white/85 border-b border-white">
         <div className="mx-auto max-w-2xl px-4 h-14 flex items-center gap-3">
           <a href={`/admin/${eventId}`} className="shrink-0 text-sm font-semibold text-indigo-600">
             ← Событие
@@ -360,9 +489,32 @@ export default function ContentEditorPage() {
             </a>
           ) : null}
         </div>
-      </header>
 
-      <div className="mx-auto max-w-2xl px-4 pt-6 flex flex-col gap-6">
+        <div className="zovi-tabrail mx-auto max-w-2xl px-4 pb-3 flex gap-2 overflow-x-auto">
+          {TABS.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition active:scale-95 ${
+                  active
+                    ? 'bg-indigo-600 text-white shadow-lg'
+                    : 'bg-white border border-indigo-100 text-indigo-700 hover:bg-indigo-50'
+                }`}
+              >
+                <span aria-hidden="true">{item.icon}</span>
+                {item.label}
+                <span className={`w-1.5 h-1.5 rounded-full ${dotFor(item.id)}`} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-2xl px-4 pt-6 flex flex-col gap-5">
         {hidden.length > 0 ? (
           <div className="zovi-note-in rounded-3xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
             <div className="flex items-start gap-3">
@@ -372,15 +524,17 @@ export default function ContentEditorPage() {
                   Наполнение есть, но секции выключены
                 </p>
                 <p className="text-xs text-amber-800/80 mt-1">
-                  {hidden.map((kind) => PAYLOAD_LABELS[kind]).join(', ')} — гость их не увидит,
-                  пока вы их не включите
+                  {hidden.map((kind) => PAYLOAD_LABELS[kind]).join(', ')} — гость их не увидит
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {hidden.map((kind) => (
                     <button
                       key={kind}
                       type="button"
-                      onClick={() => setBlock(kind, true)}
+                      onClick={() => {
+                        setBlock(kind, true);
+                        setTab(TAB_FOR_KIND[kind] ?? 'blocks');
+                      }}
                       className="rounded-full border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100 active:scale-95 transition"
                     >
                       Включить «{PAYLOAD_LABELS[kind]}»
@@ -389,9 +543,7 @@ export default function ContentEditorPage() {
                   {hidden.length > 1 ? (
                     <button
                       type="button"
-                      onClick={() => {
-                        hidden.forEach((kind) => setBlock(kind, true));
-                      }}
+                      onClick={() => hidden.forEach((kind) => setBlock(kind, true))}
                       className="rounded-full bg-amber-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow hover:bg-amber-700 active:scale-95 transition"
                     >
                       Включить все
@@ -403,91 +555,8 @@ export default function ContentEditorPage() {
           </div>
         ) : null}
 
-        <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
-          <BlocksEditor blocks={content.blocks} onChange={(blocks) => patch({ blocks })} />
-        </section>
-
-        <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
-          {stateBar('greeting')}
-          <h3 className="text-lg font-bold text-indigo-900">Обращение</h3>
-          <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
-            Текст под заголовком «Дорогие гости!»
-          </p>
-          <textarea
-            value={content.greeting}
-            rows={5}
-            placeholder="Будем рады видеть вас на нашем празднике"
-            onChange={(event) => patch({ greeting: event.target.value })}
-            className="w-full rounded-2xl border border-indigo-200 px-3.5 py-3 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
-          />
-          <input
-            type="text"
-            value={content.greetingSignature}
-            placeholder="Подпись, например: Анна и Пётр"
-            onChange={(event) => patch({ greetingSignature: event.target.value })}
-            className="mt-3 w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
-          />
-        </section>
-
-        <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
-          {stateBar('timing')}
-          <TimingEditor items={content.timing} onChange={(items) => patch({ timing: items })} />
-        </section>
-
-        <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
-          {stateBar('dressCode')}
-          <DressCodeEditor
-            value={content.dressCode}
-            onChange={(dressCode) => patch({ dressCode })}
-          />
-        </section>
-
-        <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
-          {stateBar('venue')}
-          <h3 className="text-lg font-bold text-indigo-900">Место</h3>
-          <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
-            Название показывается заголовком, адрес уходит в кнопку карты
-          </p>
-          <input
-            type="text"
-            value={content.venue.name}
-            placeholder="Название площадки"
-            onChange={(event) => patch({ venue: { ...content.venue, name: event.target.value } })}
-            className="w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
-          />
-          <input
-            type="text"
-            value={content.venue.address}
-            placeholder="Адрес для карты"
-            onChange={(event) => patch({ venue: { ...content.venue, address: event.target.value } })}
-            className="mt-3 w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
-          />
-        </section>
-
-        <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
-          {stateBar('outro')}
-          <h3 className="text-lg font-bold text-indigo-900">Финал</h3>
-          <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
-            Текст под заголовком «Ждём вас!»
-          </p>
-          <textarea
-            value={content.outro}
-            rows={3}
-            placeholder="Обнимаем и очень ждём"
-            onChange={(event) => patch({ outro: event.target.value })}
-            className="w-full rounded-2xl border border-indigo-200 px-3.5 py-3 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
-          />
-          <input
-            type="text"
-            value={content.outroSignature}
-            placeholder="Подпись"
-            onChange={(event) => patch({ outroSignature: event.target.value })}
-            className="mt-3 w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
-          />
-        </section>
-
-        <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
-          <MusicEditor value={content.music} onChange={(music) => patch({ music })} />
+        <section key={tab} className="zovi-pane rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
+          {pane()}
         </section>
 
         {error ? (
