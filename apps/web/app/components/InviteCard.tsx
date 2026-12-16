@@ -3,14 +3,11 @@ import {
   formatEventDate,
   formatEventTime,
   nonEmptyString,
-  resolveFont,
 } from '../lib/invite-ui';
 
-/**
- * Guest card. The organizer's font choice drives every line on it:
- * title, date and place. Script faces get a larger optical size because
- * their x-height is small; geometric faces stay compact.
- */
+/** The whole card is written in the ceremonial script: title, date and place. */
+const SCRIPT_FONT = 'var(--font-great-vibes)';
+
 export interface InviteCardProps {
   title: string;
   dateTime: string;
@@ -22,8 +19,6 @@ export interface InviteCardProps {
   textY?: number | null;
   className?: string;
 }
-
-const SCRIPT_FONTS: ReadonlySet<string> = new Set(['Great Vibes', 'Caveat']);
 
 function isLightColor(value: string): boolean {
   const match = /^#?([0-9a-f]{6})$/i.exec(value.trim());
@@ -41,7 +36,6 @@ export default function InviteCard({
   location,
   coverImage,
   textColor,
-  fontFamily,
   textX,
   textY,
   className = '',
@@ -50,19 +44,12 @@ export default function InviteCard({
   const place = nonEmptyString(location);
   const cover = nonEmptyString(coverImage);
   const color = nonEmptyString(textColor) || '#000000';
-  const font = resolveFont(fontFamily);
-  const script = SCRIPT_FONTS.has((fontFamily || 'Great Vibes').trim());
   const x = clampPercent(textX, 50);
   const y = clampPercent(textY, 50);
 
   const date = formatEventDate(dateTime);
   const time = formatEventTime(dateTime);
   const dateLine = time ? `${date} · ${time}` : date;
-
-  const titleSize = script ? 'text-[15cqw]' : 'text-[10.5cqw]';
-  const dateSize = script ? 'text-[10cqw]' : 'text-[7cqw]';
-  const placeSize = script ? 'text-[9cqw]' : 'text-[6.5cqw]';
-  const weight = script ? '' : 'font-semibold';
 
   const placeholder = isLightColor(color)
     ? 'bg-gradient-to-br from-slate-800 via-slate-900 to-black'
@@ -91,17 +78,17 @@ export default function InviteCard({
           left: `${x}%`,
           top: `${y}%`,
           transform: 'translate(-50%, -50%)',
-          fontFamily: font,
+          fontFamily: SCRIPT_FONT,
           color,
         }}
       >
-        <h1 className={`${titleSize} ${weight} drop-shadow-lg text-center leading-[1.06]`}>
+        <h1 className="text-[14cqw] drop-shadow-lg text-center leading-[1.02]">
           {heading}
         </h1>
 
-        <div className="mt-[2.5cqw] text-center drop-shadow-md">
-          <p className={`${dateSize} leading-[1.2]`}>{dateLine}</p>
-          {place ? <p className={`mt-[1.2cqw] ${placeSize} leading-[1.2]`}>📍 {place}</p> : null}
+        <div className="mt-[2cqw] text-center drop-shadow-md">
+          <p className="text-[9.5cqw] leading-[1.15]">{dateLine}</p>
+          {place ? <p className="mt-[1cqw] text-[8.5cqw] leading-[1.15]">📍 {place}</p> : null}
         </div>
       </div>
     </div>

@@ -2,34 +2,15 @@
 
 import { useRef, useState } from 'react';
 
-const fontMap: Record<string, string> = {
-  'Montserrat': 'var(--font-montserrat)',
-  'Playfair Display': 'var(--font-playfair)',
-  'Great Vibes': 'var(--font-great-vibes)',
-  'Caveat': 'var(--font-caveat)',
-  'Oswald': 'var(--font-oswald)',
-  'Literata': 'var(--font-literata)',
-  'Poiret One': 'var(--font-poiret)',
-};
+const SCRIPT_FONT = 'var(--font-great-vibes)';
 
-const SCRIPT_FONTS = new Set(['Great Vibes', 'Caveat']);
-
-export default function PreviewCard({
-  title, dateTime, location, description,
-  coverImage, textColor, fontFamily,
+export default function PreviewCard({ 
+  title, dateTime, location, description, 
+  coverImage, textColor,
   textX = 50, textY = 50, onPositionChange
 }: any) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-
-  const currentFont = fontMap[fontFamily] || fontMap['Great Vibes'];
-  const script = SCRIPT_FONTS.has(String(fontFamily || 'Great Vibes').trim());
-
-  const titleSize = script ? 'text-[15cqw]' : 'text-[10.5cqw]';
-  const dateSize = script ? 'text-[10cqw]' : 'text-[7cqw]';
-  const placeSize = script ? 'text-[9cqw]' : 'text-[6.5cqw]';
-  const noteSize = script ? 'text-[8cqw]' : 'text-[5.8cqw]';
-  const weight = script ? '' : 'font-semibold';
 
   let displayDate = 'Дата не выбрана';
   if (dateTime) {
@@ -63,8 +44,8 @@ export default function PreviewCard({
       <p className="text-sm opacity-80 font-medium mb-2 ml-2 flex items-center gap-2">
         <span>👆</span> Потяните текст, чтобы переместить его
       </p>
-
-      <div
+      
+      <div 
         ref={cardRef}
         style={{ containerType: 'inline-size' }}
         className="relative w-full aspect-[3/4] rounded-2xl overflow-hidden shadow-xl border border-black/10 select-none touch-none bg-gray-100"
@@ -75,19 +56,19 @@ export default function PreviewCard({
           <div className="absolute inset-0 bg-gray-300 pointer-events-none" />
         )}
 
-        <div
+        <div 
           className={`
             absolute flex flex-col cursor-grab active:cursor-grabbing w-[88%] p-[3cqw] rounded-xl
             border-2 border-dashed transition-all duration-75
-            ${isDragging
-              ? 'border-indigo-400 bg-black/10 scale-105 shadow-2xl z-20'
+            ${isDragging 
+              ? 'border-indigo-400 bg-black/10 scale-105 shadow-2xl z-20' 
               : 'border-white/40 hover:border-white/80 hover:bg-black/5 z-10'}
           `}
-          style={{
-            left: `${textX}%`,
-            top: `${textY}%`,
+          style={{ 
+            left: `${textX}%`, 
+            top: `${textY}%`, 
             transform: 'translate(-50%, -50%)',
-            fontFamily: currentFont,
+            fontFamily: SCRIPT_FONT,
             color: textColor || '#000000',
           }}
           onPointerDown={handlePointerDown}
@@ -100,14 +81,14 @@ export default function PreviewCard({
             </svg>
           </div>
 
-          <h1 className={`${titleSize} ${weight} drop-shadow-md leading-[1.06] text-center pointer-events-none`}>
+          <h1 className="text-[14cqw] drop-shadow-md leading-[1.02] text-center pointer-events-none">
             {title || 'Название'}
           </h1>
-
-          <div className="mt-[2.5cqw] text-center drop-shadow-sm pointer-events-none">
-            <p className={`${dateSize} leading-[1.2]`}>{displayDate}</p>
-            {location && <p className={`mt-[1.2cqw] ${placeSize} leading-[1.2]`}>📍 {location}</p>}
-            {description && <p className={`mt-[1.8cqw] ${noteSize} opacity-85 leading-[1.25]`}>{description}</p>}
+          
+          <div className="mt-[2cqw] text-center drop-shadow-sm pointer-events-none">
+            <p className="text-[9.5cqw] leading-[1.15]">{displayDate}</p>
+            {location && <p className="mt-[1cqw] text-[8.5cqw] leading-[1.15]">📍 {location}</p>}
+            {description && <p className="mt-[1.5cqw] text-[7.5cqw] opacity-85 leading-[1.2]">{description}</p>}
           </div>
         </div>
       </div>
