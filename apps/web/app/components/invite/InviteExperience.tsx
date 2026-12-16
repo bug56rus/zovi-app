@@ -12,7 +12,6 @@ import type { ThemeTokens } from '../../lib/invite-ui';
  * created and resumed synchronously inside the tap handler.
  */
 
-const SCRIPT_FONT = 'var(--font-great-vibes)';
 const SEAL_SIZE = 'clamp(78px, 27vw, 108px)';
 const SEAL_TEXT = 'clamp(34px, 12vw, 54px)';
 const SEAL_TOP = '82%';
@@ -229,6 +228,7 @@ export default function InviteExperience({
   monogram,
   caption,
   theme,
+  font,
   music,
   sealImage,
   veilImage,
@@ -550,7 +550,7 @@ export default function InviteExperience({
                     <span
                       className="relative text-white leading-none"
                       style={{
-                        fontFamily: SCRIPT_FONT,
+                        fontFamily: font,
                         fontSize: SEAL_TEXT,
                         textShadow: '0 2px 4px rgba(0,0,0,0.55)',
                       }}
@@ -565,7 +565,7 @@ export default function InviteExperience({
 
           <p
             className={`relative mt-8 text-3xl leading-none text-center ${theme.muted}`}
-            style={{ fontFamily: SCRIPT_FONT }}
+            style={{ fontFamily: font }}
           >
             {caption}
           </p>
