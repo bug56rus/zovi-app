@@ -219,6 +219,21 @@ export type TimingIconKey =
   | 'music'
   | 'fireworks'
   | 'gift'
+  | 'toast'
+  | 'bouquet'
+  | 'candles'
+  | 'balloons'
+  | 'surprise'
+  | 'karaoke'
+  | 'confetti'
+  | 'cocktail'
+  | 'dj'
+  | 'medal'
+  | 'speech'
+  | 'keynote'
+  | 'coffee'
+  | 'networking'
+  | 'transfer'
   | 'finish';
 
 export const TIMING_ICON_KEYS: readonly TimingIconKey[] = [
@@ -231,6 +246,21 @@ export const TIMING_ICON_KEYS: readonly TimingIconKey[] = [
   'music',
   'fireworks',
   'gift',
+  'toast',
+  'bouquet',
+  'candles',
+  'balloons',
+  'surprise',
+  'karaoke',
+  'confetti',
+  'cocktail',
+  'dj',
+  'medal',
+  'speech',
+  'keynote',
+  'coffee',
+  'networking',
+  'transfer',
   'finish',
 ];
 

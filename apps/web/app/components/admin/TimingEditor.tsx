@@ -1,13 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { TIMING_ICONS, TimingIcon, timingIconLabel } from '../invite/TimingIcons';
+import {
+  TIMING_ICON_GROUPS,
+  TimingIcon,
+  groupForIcon,
+  timingIconLabel,
+} from '../invite/TimingIcons';
 
 /**
  * Editor for the "Программа дня" block.
- * Icons come from the shared set, so what the organizer picks is exactly
- * what the guest sees. IDs are generated in handlers only, never in render,
- * and avoid crypto.randomUUID because the app is tested over plain http.
+ * Icons are picked from thematic sets; the same shapes render for the guest.
+ * IDs are generated in handlers only, never during render, and avoid
+ * crypto.randomUUID because the app is tested over plain http on a LAN IP.
  */
 export interface TimingRow {
   id: string;
@@ -34,6 +39,7 @@ function nextId(): string {
 export default function TimingEditor({ items, onChange }: TimingEditorProps) {
   const [openNote, setOpenNote] = useState<string | null>(null);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
+  const [groupId, setGroupId] = useState<string>('wedding');
   const rows = Array.isArray(items) ? items : [];
 
   const update = (index: number, patch: Partial<TimingRow>) => {
@@ -59,7 +65,19 @@ export default function TimingEditor({ items, onChange }: TimingEditorProps) {
     const row: TimingRow = { id: nextId(), time: '', title: '', note: '', iconKey: 'gathering' };
     onChange([...rows, row]);
     setPickerFor(row.id);
+    setGroupId(groupForIcon(row.iconKey));
   };
+
+  const openPicker = (row: TimingRow) => {
+    if (pickerFor === row.id) {
+      setPickerFor(null);
+      return;
+    }
+    setPickerFor(row.id);
+    setGroupId(groupForIcon(row.iconKey));
+  };
+
+  const group = TIMING_ICON_GROUPS.find((item) => item.id === groupId) ?? TIMING_ICON_GROUPS[0];
 
   return (
     <div className="w-full">
@@ -94,7 +112,7 @@ export default function TimingEditor({ items, onChange }: TimingEditorProps) {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setPickerFor(picking ? null : row.id)}
+                    onClick={() => openPicker(row)}
                     aria-label={`Иконка: ${timingIconLabel(row.iconKey)}`}
                     aria-expanded={picking}
                     title={timingIconLabel(row.iconKey)}
@@ -104,7 +122,7 @@ export default function TimingEditor({ items, onChange }: TimingEditorProps) {
                         : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
                     }`}
                   >
-                    <TimingIcon iconKey={row.iconKey} size={22} />
+                    <TimingIcon iconKey={row.iconKey} size={23} />
                   </button>
 
                   <input
@@ -153,22 +171,43 @@ export default function TimingEditor({ items, onChange }: TimingEditorProps) {
                 </div>
 
                 {picking ? (
-                  <div className="mt-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700/70 mb-2">
-                      Выберите иконку
-                    </p>
-                    <div className="grid grid-cols-5 gap-2">
-                      {TIMING_ICONS.map((icon) => {
-                        const active = row.iconKey === icon.key;
+                  <div className="mt-3 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3">
+                    <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1">
+                      {TIMING_ICON_GROUPS.map((item) => {
+                        const active = item.id === group.id;
                         return (
                           <button
-                            key={icon.key}
+                            key={item.id}
+                            type="button"
+                            onClick={() => setGroupId(item.id)}
+                            className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition active:scale-95 ${
+                              active
+                                ? 'bg-indigo-600 text-white shadow'
+                                : 'bg-white border border-indigo-100 text-indigo-700 hover:bg-indigo-50'
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-indigo-700/60">
+                      {group.note}
+                    </p>
+
+                    <div className="grid grid-cols-5 gap-2">
+                      {group.keys.map((key) => {
+                        const active = row.iconKey === key;
+                        return (
+                          <button
+                            key={key}
                             type="button"
                             onClick={() => {
-                              update(index, { iconKey: icon.key });
+                              update(index, { iconKey: key });
                               setPickerFor(null);
                             }}
-                            title={icon.label}
+                            title={timingIconLabel(key)}
                             aria-pressed={active}
                             className={`flex flex-col items-center gap-1 rounded-xl border px-1 py-2 transition active:scale-95 ${
                               active
@@ -176,9 +215,9 @@ export default function TimingEditor({ items, onChange }: TimingEditorProps) {
                                 : 'border-transparent bg-white/70 text-indigo-600 hover:border-indigo-200 hover:bg-white'
                             }`}
                           >
-                            <TimingIcon iconKey={icon.key} size={22} />
+                            <TimingIcon iconKey={key} size={23} />
                             <span className="text-[9px] font-semibold leading-tight text-center">
-                              {icon.label}
+                              {timingIconLabel(key)}
                             </span>
                           </button>
                         );
