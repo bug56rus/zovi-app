@@ -403,12 +403,23 @@ export default async function InvitePage({ params }: Props) {
     label: NAV_LABELS[section.id] ?? section.id,
   }));
 
+  const scriptFonts = new Set(['Great Vibes', 'Caveat']);
+  const isScript = scriptFonts.has((event.fontFamily || 'Great Vibes').trim());
+  const fontCss = `
+    .zovi-typed, .zovi-typed * { font-family: inherit; }
+    .zovi-script p, .zovi-script li { font-size: 1.16em; line-height: 1.62; }
+    .zovi-script { letter-spacing: 0.008em; }
+  `;
+
   let step = 0;
   const delay = () => ({ animationDelay: `${Math.min(step++, 7) * 90}ms` });
 
   return (
-    <main className={`relative min-h-[100dvh] font-sans ${theme.page}`}>
-      <style dangerouslySetInnerHTML={{ __html: palette.css }} />
+    <main
+      className={`relative min-h-[100dvh] zovi-typed ${isScript ? 'zovi-script' : ''} ${theme.page}`}
+      style={{ fontFamily: font }}
+    >
+      <style dangerouslySetInnerHTML={{ __html: palette.css + fontCss }} />
       <div
         className="pointer-events-none fixed inset-0 z-0"
         style={{ backgroundImage: palette.glowImage }}
