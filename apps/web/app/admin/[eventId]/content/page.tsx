@@ -7,6 +7,7 @@ import TimingEditor, { type TimingRow } from '../../../components/admin/TimingEd
 import BlocksEditor, { type BlockRow } from '../../../components/admin/BlocksEditor';
 import MusicEditor, { type MusicSettings } from '../../../components/admin/MusicEditor';
 import DressCodeEditor, { type DressCodeSettings } from '../../../components/admin/DressCodeEditor';
+import { resolvePalette } from '../../../lib/palettes';
 
 interface ContentShape {
   blocks: BlockRow[];
@@ -203,18 +204,14 @@ function stripTokenFromUrl() {
 }
 
 const CSS = `
-  html { scroll-behavior: smooth; }
-  body { scrollbar-width: thin; scrollbar-color: #a5b4fc #fdf2f8; }
-  body::-webkit-scrollbar { width: 10px; }
-  body::-webkit-scrollbar-track { background: #fdf2f8; }
-  body::-webkit-scrollbar-thumb { background: #a5b4fc; border-radius: 999px; border: 2px solid #fdf2f8; }
-  body::-webkit-scrollbar-thumb:hover { background: #6366f1; }
   .zovi-tabrail { scrollbar-width: none; -ms-overflow-style: none; }
   .zovi-tabrail::-webkit-scrollbar { height: 0; }
   @keyframes zovi-pane { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   .zovi-pane { animation: zovi-pane .32s cubic-bezier(.22,1,.36,1) both; }
   @keyframes zovi-note-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
   .zovi-note-in { animation: zovi-note-in .35s cubic-bezier(.22,1,.36,1) both; }
+  .zovi-paper { background: #fdfcfa; color: #1c1917; }
+  .zovi-paper textarea, .zovi-paper input[type="text"], .zovi-paper input[type="time"], .zovi-paper input[type="url"] { color: #1c1917; }
   @media (prefers-reduced-motion: reduce) { .zovi-pane, .zovi-note-in { animation: none; } }
 `;
 
@@ -229,6 +226,7 @@ export default function ContentEditorPage() {
   const [tokenInput, setTokenInput] = useState('');
   const [checking, setChecking] = useState(false);
   const [title, setTitle] = useState('');
+  const [templateId, setTemplateId] = useState('powder');
   const [inviteToken, setInviteToken] = useState('');
   const [content, setContent] = useState<ContentShape | null>(null);
   const [baseline, setBaseline] = useState('');
@@ -253,6 +251,7 @@ export default function ContentEditorPage() {
 
       setToken(candidate);
       setTitle(readText(data.event.title));
+      setTemplateId(readText(data.event.templateId) || 'powder');
       setInviteToken(readText(data.invites?.[0]?.inviteToken));
       setContent(shaped);
       setBaseline(JSON.stringify(shaped));
@@ -357,7 +356,7 @@ export default function ContentEditorPage() {
       });
       if (!res.ok) throw new Error(`Сохранение не удалось: ${res.status}`);
       const data = await res.json();
-      const shaped = shape(data.event.content ?? {});
+      const shaped = shape(data.event.content ?? {}, data.event);
       setContent(shaped);
       setBaseline(JSON.stringify(shaped));
       setSaved(true);
@@ -380,6 +379,31 @@ export default function ContentEditorPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [save]);
 
+  const palette = resolvePalette(templateId);
+  const dark = palette.dark;
+  const tokens = palette.tokens;
+  const surface = `${tokens.card} border`;
+  const btnPrimary = `${tokens.accent} rounded-full`;
+  const btnGhost = dark
+    ? 'bg-white/10 hover:bg-white/20 border-white/15 rounded-full'
+    : 'bg-white/70 hover:bg-white border-black/5 rounded-full';
+  const field = dark
+    ? 'bg-white/10 border-white/20 text-white placeholder:text-white/40'
+    : 'bg-white/80 border-black/10 text-stone-900 placeholder:text-stone-400';
+  const muted = tokens.muted;
+
+  const shell = (child: ReactNode) => (
+    <main className={`relative min-h-[100dvh] font-sans transition-colors duration-500 ${tokens.page}`}>
+      <style dangerouslySetInnerHTML={{ __html: palette.css + CSS }} />
+      <div
+        className="pointer-events-none fixed inset-0 z-0"
+        style={{ backgroundImage: palette.glowImage }}
+        aria-hidden="true"
+      />
+      <div className="relative z-10">{child}</div>
+    </main>
+  );
+
   const dirty = content !== null && JSON.stringify(content) !== baseline;
 
   const reset = () => {
@@ -391,29 +415,27 @@ export default function ContentEditorPage() {
   };
 
   if (status === 'loading') {
-    return (
-      <main className="min-h-[100dvh] bg-gradient-to-br from-amber-50 to-pink-50 flex items-center justify-center">
-        <style dangerouslySetInnerHTML={{ __html: CSS }} />
-        <p className="text-sm font-medium text-indigo-700">Загружаем наполнение…</p>
-      </main>
+    return shell(
+      <div className="min-h-[100dvh] flex items-center justify-center">
+        <p className={`text-sm font-medium ${muted}`}>Загружаем наполнение…</p>
+      </div>,
     );
   }
 
   if (status === 'needToken') {
-    return (
-      <main className="min-h-[100dvh] bg-gradient-to-br from-amber-50 to-pink-50 flex items-center justify-center p-6">
-        <style dangerouslySetInnerHTML={{ __html: CSS }} />
-        <div className="zovi-pane w-full max-w-md rounded-3xl bg-white/90 border border-white p-7 shadow-xl">
+    return shell(
+      <div className="min-h-[100dvh] flex items-center justify-center p-6">
+        <div className={`zovi-pane w-full max-w-md rounded-3xl p-7 shadow-xl ${surface}`}>
           <div className="flex items-center gap-3">
             <span className="text-2xl">🔑</span>
-            <h1 className="text-xl font-bold text-indigo-900">Нужен ключ организатора</h1>
+            <h1 className="text-xl font-bold">Нужен ключ организатора</h1>
           </div>
-          <p className="mt-3 text-sm leading-relaxed text-indigo-700/80">
+          <p className={`mt-3 text-sm leading-relaxed ${muted}`}>
             Ключ хранится только в том браузере, где создавалось событие. Вставьте ключ один
             раз, и он сохранится здесь.
           </p>
 
-          <label htmlFor="admin-key" className="mt-5 block text-xs font-semibold text-indigo-900">
+          <label htmlFor="admin-key" className="mt-5 block text-xs font-semibold">
             Ключ события
           </label>
           <input
@@ -427,11 +449,11 @@ export default function ContentEditorPage() {
               if (event.key === 'Enter') void submitToken();
             }}
             placeholder="например: 9f1c2a7e-0000-4000-8000-abcdef123456"
-            className="mt-2 w-full rounded-2xl border border-indigo-200 px-3.5 py-3 font-mono text-[13px] text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+            className={`mt-2 w-full rounded-2xl border px-3.5 py-3 font-mono text-[13px] focus:outline-none ${field}`}
           />
 
           {error ? (
-            <p className="mt-3 rounded-2xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-medium text-rose-700">
+            <p className="mt-3 rounded-2xl bg-rose-500/15 border border-rose-400/40 px-4 py-2.5 text-xs font-medium text-rose-500">
               {error}
             </p>
           ) : null}
@@ -440,37 +462,30 @@ export default function ContentEditorPage() {
             type="button"
             onClick={submitToken}
             disabled={checking || tokenInput.trim().length === 0}
-            className="mt-4 w-full rounded-full bg-indigo-600 py-3 text-sm font-bold text-white shadow-lg disabled:opacity-35 active:scale-[0.99] transition"
+            className={`mt-4 w-full py-3 text-sm font-bold shadow-lg disabled:opacity-35 active:scale-[0.99] transition ${btnPrimary}`}
           >
             {checking ? 'Проверяем…' : 'Открыть наполнение'}
           </button>
 
-          <a
-            href="/admin"
-            className="mt-5 block text-center text-sm font-semibold text-indigo-600 hover:text-indigo-800"
-          >
+          <a href="/admin" className={`mt-5 block text-center text-sm font-semibold ${muted}`}>
             К списку событий
           </a>
         </div>
-      </main>
+      </div>,
     );
   }
 
   if (status === 'error' || !content) {
-    return (
-      <main className="min-h-[100dvh] bg-gradient-to-br from-amber-50 to-pink-50 flex items-center justify-center p-6">
-        <style dangerouslySetInnerHTML={{ __html: CSS }} />
-        <div className="max-w-sm rounded-3xl bg-white/90 border border-white p-7 text-center shadow-xl">
-          <h1 className="text-xl font-bold text-indigo-900 mb-2">Не удалось открыть</h1>
-          <p className="text-sm text-indigo-700/80">{error}</p>
-          <a
-            href="/admin"
-            className="mt-6 inline-block rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white"
-          >
+    return shell(
+      <div className="min-h-[100dvh] flex items-center justify-center p-6">
+        <div className={`max-w-sm rounded-3xl p-7 text-center shadow-xl ${surface}`}>
+          <h1 className="text-xl font-bold mb-2">Не удалось открыть</h1>
+          <p className={`text-sm ${muted}`}>{error}</p>
+          <a href="/admin" className={`mt-6 inline-block px-5 py-2.5 text-sm font-bold ${btnPrimary}`}>
             К списку событий
           </a>
         </div>
-      </main>
+      </div>,
     );
   }
 
@@ -479,20 +494,20 @@ export default function ContentEditorPage() {
   );
 
   const dotFor = (id: TabId): string => {
-    if (id === 'blocks') return 'bg-indigo-400';
-    if (id === 'music') return content.music.enabled ? 'bg-emerald-500' : 'bg-slate-300';
-    if (!hasPayload(content, id)) return 'bg-slate-300';
-    return isEnabled(content, id) ? 'bg-emerald-500' : 'bg-amber-500';
+    if (id === 'blocks') return 'bg-current opacity-50';
+    if (id === 'music') return content.music.enabled ? 'bg-emerald-400' : 'bg-current opacity-30';
+    if (!hasPayload(content, id)) return 'bg-current opacity-30';
+    return isEnabled(content, id) ? 'bg-emerald-400' : 'bg-amber-400';
   };
 
   const stateBar = (kind: string) => {
     const on = isEnabled(content, kind);
     const fresh = justEnabled.includes(kind);
     return (
-      <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-indigo-100">
+      <div className={`flex items-center justify-between gap-3 mb-4 pb-3 border-b ${dark ? 'border-white/15' : 'border-black/5'}`}>
         <span
           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
-            on ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+            on ? 'bg-emerald-500/20 text-emerald-500' : 'bg-amber-500/20 text-amber-600'
           }`}
         >
           <span className={`w-1.5 h-1.5 rounded-full ${on ? 'bg-emerald-500' : 'bg-amber-500'}`} />
@@ -501,10 +516,8 @@ export default function ContentEditorPage() {
         <button
           type="button"
           onClick={() => setBlock(kind, !on)}
-          className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold transition active:scale-95 ${
-            on
-              ? 'border border-indigo-200 text-indigo-700 hover:bg-indigo-50'
-              : 'bg-indigo-600 text-white shadow hover:bg-indigo-700'
+          className={`shrink-0 px-3.5 py-1.5 text-[11px] font-bold border transition active:scale-95 ${
+            on ? btnGhost : btnPrimary
           }`}
         >
           {on ? 'Выключить' : 'Включить'}
@@ -518,8 +531,8 @@ export default function ContentEditorPage() {
       case 'greeting':
         return (
           <>
-            <h3 className="text-base font-bold text-indigo-900">Обращение</h3>
-            <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
+            <h3 className="text-base font-bold text-stone-900">Обращение</h3>
+            <p className="text-xs text-stone-500 mt-0.5 mb-3">
               Текст под заголовком «Дорогие гости!»
             </p>
             <textarea
@@ -527,14 +540,14 @@ export default function ContentEditorPage() {
               rows={6}
               placeholder="Будем рады видеть вас на нашем празднике"
               onChange={(event) => patch({ greeting: event.target.value })}
-              className="w-full rounded-2xl border border-indigo-200 bg-white px-3.5 py-3 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+              className="w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-3 text-sm focus:outline-none focus:border-stone-400"
             />
             <input
               type="text"
               value={content.greetingSignature}
               placeholder="Подпись, например: Анна и Пётр"
               onChange={(event) => patch({ greetingSignature: event.target.value })}
-              className="mt-3 w-full rounded-2xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+              className="mt-3 w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-stone-400"
             />
           </>
         );
@@ -544,32 +557,29 @@ export default function ContentEditorPage() {
 
       case 'dressCode':
         return (
-          <DressCodeEditor
-            value={content.dressCode}
-            onChange={(dressCode) => patch({ dressCode })}
-          />
+          <DressCodeEditor value={content.dressCode} onChange={(dressCode) => patch({ dressCode })} />
         );
 
       case 'venue':
         return (
           <>
-            <h3 className="text-base font-bold text-indigo-900">Место</h3>
-            <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
-              Название показывается заголовком, адрес уходит в кнопку карты
+            <h3 className="text-base font-bold text-stone-900">Место</h3>
+            <p className="text-xs text-stone-500 mt-0.5 mb-3">
+              Название показывается заголовком, адрес уходит в кнопку карты и на открытку
             </p>
             <input
               type="text"
               value={content.venue.name}
               placeholder="Название площадки"
               onChange={(event) => patch({ venue: { ...content.venue, name: event.target.value } })}
-              className="w-full rounded-2xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+              className="w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-stone-400"
             />
             <input
               type="text"
               value={content.venue.address}
               placeholder="Адрес для карты"
               onChange={(event) => patch({ venue: { ...content.venue, address: event.target.value } })}
-              className="mt-3 w-full rounded-2xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+              className="mt-3 w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-stone-400"
             />
           </>
         );
@@ -577,8 +587,8 @@ export default function ContentEditorPage() {
       case 'outro':
         return (
           <>
-            <h3 className="text-base font-bold text-indigo-900">Финал</h3>
-            <p className="text-xs text-indigo-700/70 mt-0.5 mb-3">
+            <h3 className="text-base font-bold text-stone-900">Финал</h3>
+            <p className="text-xs text-stone-500 mt-0.5 mb-3">
               Текст под заголовком «Ждём вас!»
             </p>
             <textarea
@@ -586,14 +596,14 @@ export default function ContentEditorPage() {
               rows={4}
               placeholder="Обнимаем и очень ждём"
               onChange={(event) => patch({ outro: event.target.value })}
-              className="w-full rounded-2xl border border-indigo-200 bg-white px-3.5 py-3 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+              className="w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-3 text-sm focus:outline-none focus:border-stone-400"
             />
             <input
               type="text"
               value={content.outroSignature}
               placeholder="Подпись"
               onChange={(event) => patch({ outroSignature: event.target.value })}
-              className="mt-3 w-full rounded-2xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+              className="mt-3 w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-stone-400"
             />
           </>
         );
@@ -624,22 +634,23 @@ export default function ContentEditorPage() {
     );
   };
 
-  return (
-    <main className="min-h-[100dvh] bg-gradient-to-br from-amber-50 to-pink-50 pb-28">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
-
-      <div className="sticky top-0 z-20 backdrop-blur-xl bg-white/85 border-b border-white">
+  return shell(
+    <div className="pb-28">
+      <div className={`sticky top-0 z-20 backdrop-blur-xl border-b ${dark ? 'bg-black/40 border-white/10' : 'bg-white/60 border-black/5'}`}>
         <div className="mx-auto max-w-2xl px-4 h-14 flex items-center gap-3">
-          <a href={`/admin/${eventId}`} className="shrink-0 text-sm font-semibold text-indigo-600">
+          <a href={`/admin/${eventId}`} className={`shrink-0 px-3 py-1.5 text-xs font-bold border ${btnGhost}`}>
             ← Событие
           </a>
-          <p className="flex-1 min-w-0 truncate text-sm font-bold text-indigo-900">{title}</p>
+          <p className="flex-1 min-w-0 truncate text-sm font-bold">{title}</p>
+          <span className={`shrink-0 hidden sm:inline rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider border ${surface}`}>
+            {palette.label}
+          </span>
           {inviteToken ? (
             <a
               href={`/i/${inviteToken}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="shrink-0 rounded-full border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50 transition"
+              className={`shrink-0 px-3 py-1.5 text-xs font-bold border ${btnGhost}`}
             >
               Превью
             </a>
@@ -655,10 +666,8 @@ export default function ContentEditorPage() {
                 type="button"
                 onClick={() => setTab(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition active:scale-95 ${
-                  active
-                    ? 'bg-indigo-600 text-white shadow-lg'
-                    : 'bg-white border border-indigo-100 text-indigo-700 hover:bg-indigo-50'
+                className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold border transition active:scale-95 ${
+                  active ? `${btnPrimary} border-transparent shadow-lg` : btnGhost
                 }`}
               >
                 <span aria-hidden="true">{item.icon}</span>
@@ -672,14 +681,14 @@ export default function ContentEditorPage() {
 
       <div className="mx-auto max-w-2xl px-4 pt-6 flex flex-col gap-5">
         {hidden.length > 0 ? (
-          <div className="zovi-note-in rounded-3xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
+          <div className="zovi-note-in rounded-3xl border border-amber-400/45 bg-amber-400/15 p-5 shadow-sm">
             <div className="flex items-start gap-3">
               <span className="text-xl shrink-0">👁</span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-amber-900">
+                <p className="text-sm font-bold text-amber-600">
                   Наполнение есть, но секции выключены
                 </p>
-                <p className="text-xs text-amber-800/80 mt-1">
+                <p className={`mt-1 text-xs ${muted}`}>
                   {hidden.map((kind) => PAYLOAD_LABELS[kind]).join(', ')} — гость их не увидит
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -691,7 +700,7 @@ export default function ContentEditorPage() {
                         setBlock(kind, true);
                         setTab(TAB_FOR_KIND[kind] ?? 'blocks');
                       }}
-                      className="rounded-full border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100 active:scale-95 transition"
+                      className={`px-3 py-1.5 text-[11px] font-bold border active:scale-95 transition ${btnGhost}`}
                     >
                       Включить «{PAYLOAD_LABELS[kind]}»
                     </button>
@@ -700,7 +709,7 @@ export default function ContentEditorPage() {
                     <button
                       type="button"
                       onClick={() => hidden.forEach((kind) => setBlock(kind, true))}
-                      className="rounded-full bg-amber-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow hover:bg-amber-700 active:scale-95 transition"
+                      className={`px-3.5 py-1.5 text-[11px] font-bold shadow active:scale-95 transition ${btnPrimary}`}
                     >
                       Включить все
                     </button>
@@ -711,20 +720,20 @@ export default function ContentEditorPage() {
           </div>
         ) : null}
 
-        <section key={tab} className="zovi-pane rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
+        <section key={tab} className={`zovi-pane zovi-paper rounded-3xl p-5 shadow-xl border ${dark ? 'border-white/15' : 'border-black/5'}`}>
           {pane()}
         </section>
 
         {error ? (
-          <p className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-700">
+          <p className="rounded-2xl bg-rose-500/15 border border-rose-400/40 px-4 py-3 text-sm font-medium text-rose-500">
             {error}
           </p>
         ) : null}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 backdrop-blur-xl bg-white/85 border-t border-white">
+      <div className={`fixed inset-x-0 bottom-0 z-20 backdrop-blur-xl border-t ${dark ? 'bg-black/50 border-white/10' : 'bg-white/70 border-black/5'}`}>
         <div className="mx-auto max-w-2xl px-4 py-3 flex items-center gap-3">
-          <p className="flex-1 min-w-0 truncate text-xs font-medium text-indigo-700/70">
+          <p className={`flex-1 min-w-0 truncate text-xs font-medium ${muted}`}>
             {saving
               ? 'Сохраняем…'
               : dirty
@@ -737,7 +746,7 @@ export default function ContentEditorPage() {
             <button
               type="button"
               onClick={reset}
-              className="shrink-0 rounded-full border border-indigo-200 px-4 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50 active:scale-95 transition"
+              className={`shrink-0 px-4 py-2 text-xs font-bold border active:scale-95 transition ${btnGhost}`}
             >
               Отменить
             </button>
@@ -746,12 +755,12 @@ export default function ContentEditorPage() {
             type="button"
             onClick={save}
             disabled={!dirty || saving}
-            className="shrink-0 rounded-full bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white shadow-lg disabled:opacity-35 active:scale-95 transition"
+            className={`shrink-0 px-6 py-2.5 text-sm font-bold shadow-lg disabled:opacity-35 active:scale-95 transition ${btnPrimary}`}
           >
             Сохранить
           </button>
         </div>
       </div>
-    </main>
+    </div>,
   );
 }
