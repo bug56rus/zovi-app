@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import TimingEditor, { type TimingRow } from '../../../components/admin/TimingEditor';
 import BlocksEditor, { type BlockRow } from '../../../components/admin/BlocksEditor';
+import MusicEditor, { type MusicSettings } from '../../../components/admin/MusicEditor';
 
 /**
  * Content editor for the scroll invitation.
@@ -13,7 +14,7 @@ import BlocksEditor, { type BlockRow } from '../../../components/admin/BlocksEdi
  * stores it: `admin_token_<eventId>`.
  *
  * The whole content object is kept in state and sent back on save, so fields
- * we do not edit here (dressCode, music, survey) pass through unchanged.
+ * we do not edit here (dressCode, survey) pass through unchanged.
  */
 
 interface ContentShape {
@@ -24,6 +25,7 @@ interface ContentShape {
   timing: TimingRow[];
   outro: string;
   outroSignature: string;
+  music: MusicSettings;
   [key: string]: unknown;
 }
 
@@ -33,8 +35,15 @@ function readText(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+function readVolume(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(100, Math.max(0, Math.round(value)))
+    : 40;
+}
+
 function shape(source: Record<string, unknown>): ContentShape {
   const venue = (source.venue ?? {}) as Record<string, unknown>;
+  const music = (source.music ?? {}) as Record<string, unknown>;
   return {
     ...source,
     blocks: Array.isArray(source.blocks) ? (source.blocks as BlockRow[]) : [],
@@ -44,6 +53,12 @@ function shape(source: Record<string, unknown>): ContentShape {
     timing: Array.isArray(source.timing) ? (source.timing as TimingRow[]) : [],
     outro: readText(source.outro),
     outroSignature: readText(source.outroSignature),
+    music: {
+      enabled: music.enabled === true,
+      customUrl: readText(music.customUrl),
+      volume: readVolume(music.volume),
+      startAfterUnlock: music.startAfterUnlock !== false,
+    },
   };
 }
 
@@ -289,6 +304,10 @@ export default function ContentEditorPage() {
             onChange={(event) => patch({ outroSignature: event.target.value })}
             className="mt-3 w-full rounded-2xl border border-indigo-200 px-3.5 py-2.5 text-sm text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
           />
+        </section>
+
+        <section className="rounded-3xl bg-white/90 border border-white p-5 shadow-sm">
+          <MusicEditor value={content.music} onChange={(music) => patch({ music })} />
         </section>
 
         {error ? (
