@@ -116,16 +116,20 @@ function withEnabled(content: ContentShape, kinds: string[]): ContentShape {
   };
 }
 
-function shape(source: Record<string, unknown>): ContentShape {
+function shape(source: Record<string, unknown>, legacy?: Record<string, unknown>): ContentShape {
   const venue = (source.venue ?? {}) as Record<string, unknown>;
   const music = (source.music ?? {}) as Record<string, unknown>;
   const dress = (source.dressCode ?? {}) as Record<string, unknown>;
   return {
     ...source,
     blocks: Array.isArray(source.blocks) ? (source.blocks as BlockRow[]) : [],
-    greeting: readText(source.greeting),
+    greeting: readText(source.greeting) || readText(legacy?.description),
     greetingSignature: readText(source.greetingSignature),
-    venue: { name: '', address: '', ...venue },
+    venue: {
+      ...venue,
+      name: readText(venue.name),
+      address: readText(venue.address) || readText(legacy?.location),
+    },
     timing: Array.isArray(source.timing) ? (source.timing as TimingRow[]) : [],
     dressCode: {
       palette: readList(dress.palette, 10),
@@ -243,7 +247,7 @@ export default function ContentEditorPage() {
       if (!res.ok) throw new Error(`Ошибка ${res.status}`);
 
       const data = await res.json();
-      const shaped = shape(data.event.content ?? {});
+      const shaped = shape(data.event.content ?? {}, data.event);
       if (persist) persistAccess(eventId, candidate, data.event);
       stripTokenFromUrl();
 
