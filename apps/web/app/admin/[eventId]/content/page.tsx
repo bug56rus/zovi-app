@@ -142,6 +142,59 @@ function shape(source: Record<string, unknown>): ContentShape {
   };
 }
 
+function readStoredToken(eventId: string): string {
+  try {
+    const direct = window.localStorage.getItem(`admin_token_${eventId}`);
+    if (direct) return direct;
+    const raw = window.localStorage.getItem('saved_events');
+    const parsed = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(parsed) ? parsed : [];
+    const found = list.find(
+      (item) => item && item.id === eventId && typeof item.adminToken === 'string',
+    );
+    if (found) return found.adminToken as string;
+  } catch {
+    /* storage unavailable or corrupted */
+  }
+  return '';
+}
+
+function persistAccess(
+  eventId: string,
+  token: string,
+  event: { title?: unknown; dateTime?: unknown },
+) {
+  try {
+    window.localStorage.setItem(`admin_token_${eventId}`, token);
+    const raw = window.localStorage.getItem('saved_events');
+    const parsed = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(parsed) ? parsed : [];
+    const entry = {
+      id: eventId,
+      title: readText(event.title),
+      dateTime: readText(event.dateTime),
+      adminToken: token,
+    };
+    const index = list.findIndex((item) => item && item.id === eventId);
+    if (index >= 0) list[index] = { ...list[index], ...entry };
+    else list.push(entry);
+    window.localStorage.setItem('saved_events', JSON.stringify(list));
+  } catch {
+    /* private mode: access still works for this session */
+  }
+}
+
+function stripTokenFromUrl() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('token')) return;
+    url.searchParams.delete('token');
+    window.history.replaceState({}, '', url.toString());
+  } catch {
+    /* noop */
+  }
+}
+
 const CSS = `
   html { scroll-behavior: smooth; }
   body { scrollbar-width: thin; scrollbar-color: #a5b4fc #fdf2f8; }
@@ -163,9 +216,11 @@ export default function ContentEditorPage() {
   const raw = params?.eventId;
   const eventId = Array.isArray(raw) ? raw[0] : (raw ?? '');
 
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'needToken'>('loading');
   const [error, setError] = useState('');
   const [token, setToken] = useState('');
+  const [tokenInput, setTokenInput] = useState('');
+  const [checking, setChecking] = useState(false);
   const [title, setTitle] = useState('');
   const [inviteToken, setInviteToken] = useState('');
   const [content, setContent] = useState<ContentShape | null>(null);
@@ -174,6 +229,31 @@ export default function ContentEditorPage() {
   const [saved, setSaved] = useState(false);
   const [justEnabled, setJustEnabled] = useState<string[]>([]);
   const [tab, setTab] = useState<TabId>('blocks');
+
+  const loadWith = useCallback(
+    async (candidate: string, persist: boolean) => {
+      const res = await fetch(`${API}/events/${eventId}`, {
+        headers: { 'x-admin-token': candidate },
+        cache: 'no-store',
+      });
+      if (res.status === 403) throw new Error('Ключ не подходит к этому событию');
+      if (!res.ok) throw new Error(`Ошибка ${res.status}`);
+
+      const data = await res.json();
+      const shaped = shape(data.event.content ?? {});
+      if (persist) persistAccess(eventId, candidate, data.event);
+      stripTokenFromUrl();
+
+      setToken(candidate);
+      setTitle(readText(data.event.title));
+      setInviteToken(readText(data.invites?.[0]?.inviteToken));
+      setContent(shaped);
+      setBaseline(JSON.stringify(shaped));
+      setError('');
+      setStatus('ready');
+    },
+    [eventId],
+  );
 
   useEffect(() => {
     if (!eventId) return;
@@ -184,46 +264,52 @@ export default function ContentEditorPage() {
       return;
     }
 
-    const stored = window.localStorage.getItem(`admin_token_${eventId}`) || '';
-    if (!stored) {
-      setError('Токен администратора не найден в этом браузере. Открой событие из списка на /admin.');
-      setStatus('error');
-      return;
-    }
-    setToken(stored);
-
     let cancelled = false;
 
-    const load = async () => {
+    const boot = async () => {
+      let fromUrl = '';
       try {
-        const res = await fetch(`${API}/events/${eventId}`, {
-          headers: { 'x-admin-token': stored },
-          cache: 'no-store',
-        });
-        if (!res.ok) {
-          throw new Error(res.status === 403 ? 'Доступ запрещён' : `Ошибка ${res.status}`);
-        }
-        const data = await res.json();
-        if (cancelled) return;
+        fromUrl = new URLSearchParams(window.location.search).get('token')?.trim() || '';
+      } catch {
+        fromUrl = '';
+      }
 
-        const shaped = shape(data.event.content ?? {});
-        setTitle(readText(data.event.title));
-        setInviteToken(readText(data.invites?.[0]?.inviteToken));
-        setContent(shaped);
-        setBaseline(JSON.stringify(shaped));
-        setStatus('ready');
-      } catch (loadError) {
+      const candidate = fromUrl || readStoredToken(eventId);
+      if (!candidate) {
+        setStatus('needToken');
+        return;
+      }
+
+      try {
+        await loadWith(candidate, true);
+      } catch (bootError) {
         if (cancelled) return;
-        setError(loadError instanceof Error ? loadError.message : 'Не удалось загрузить');
-        setStatus('error');
+        setError(bootError instanceof Error ? bootError.message : 'Не удалось загрузить');
+        setStatus('needToken');
       }
     };
 
-    load();
+    boot();
     return () => {
       cancelled = true;
     };
-  }, [eventId]);
+  }, [eventId, loadWith]);
+
+  const submitToken = async () => {
+    const candidate = tokenInput.trim();
+    if (!candidate || checking) return;
+    setChecking(true);
+    setError('');
+    try {
+      await loadWith(candidate, true);
+      setTokenInput('');
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Не удалось открыть');
+      setStatus('needToken');
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const patch = useCallback((changes: Partial<ContentShape>) => {
     setContent((current) => {
@@ -300,7 +386,79 @@ export default function ContentEditorPage() {
   if (status === 'loading') {
     return (
       <main className="min-h-[100dvh] bg-gradient-to-br from-amber-50 to-pink-50 flex items-center justify-center">
+        <style dangerouslySetInnerHTML={{ __html: CSS }} />
         <p className="text-sm font-medium text-indigo-700">Загружаем наполнение…</p>
+      </main>
+    );
+  }
+
+  if (status === 'needToken') {
+    return (
+      <main className="min-h-[100dvh] bg-gradient-to-br from-amber-50 to-pink-50 flex items-center justify-center p-6">
+        <style dangerouslySetInnerHTML={{ __html: CSS }} />
+        <div className="zovi-pane w-full max-w-md rounded-3xl bg-white/90 border border-white p-7 shadow-xl">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">🔑</span>
+            <h1 className="text-xl font-bold text-indigo-900">Нужен ключ организатора</h1>
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-indigo-700/80">
+            Ключ хранится только в том браузере, где создавалось событие. Если вы открыли
+            другой браузер или очистили данные сайта — вставьте ключ один раз, и он
+            сохранится здесь.
+          </p>
+
+          <label htmlFor="admin-key" className="mt-5 block text-xs font-semibold text-indigo-900">
+            Ключ события
+          </label>
+          <input
+            id="admin-key"
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            value={tokenInput}
+            onChange={(event) => setTokenInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void submitToken();
+            }}
+            placeholder="например: 9f1c2a7e-0000-4000-8000-abcdef123456"
+            className="mt-2 w-full rounded-2xl border border-indigo-200 px-3.5 py-3 font-mono text-[13px] text-indigo-900 placeholder:text-indigo-300 focus:outline-none focus:border-indigo-400"
+          />
+
+          {error ? (
+            <p className="mt-3 rounded-2xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-medium text-rose-700">
+              {error}
+            </p>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={submitToken}
+            disabled={checking || tokenInput.trim().length === 0}
+            className="mt-4 w-full rounded-full bg-indigo-600 py-3 text-sm font-bold text-white shadow-lg disabled:opacity-35 active:scale-[0.99] transition"
+          >
+            {checking ? 'Проверяем…' : 'Открыть наполнение'}
+          </button>
+
+          <div className="mt-5 rounded-2xl bg-indigo-50/70 border border-indigo-100 p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+              Где взять ключ
+            </p>
+            <p className="mt-1.5 text-[12px] leading-relaxed text-indigo-700/80">
+              В браузере, где создавали событие: DevTools → Application → Local Storage →
+              <span className="font-mono"> admin_token_…</span>
+              <br />
+              Или в своей базе: колонка <span className="font-mono">admin_token</span> таблицы
+              <span className="font-mono"> events</span>.
+            </p>
+          </div>
+
+          <a
+            href="/admin"
+            className="mt-5 block text-center text-sm font-semibold text-indigo-600 hover:text-indigo-800"
+          >
+            К списку событий
+          </a>
+        </div>
       </main>
     );
   }
@@ -308,6 +466,7 @@ export default function ContentEditorPage() {
   if (status === 'error' || !content) {
     return (
       <main className="min-h-[100dvh] bg-gradient-to-br from-amber-50 to-pink-50 flex items-center justify-center p-6">
+        <style dangerouslySetInnerHTML={{ __html: CSS }} />
         <div className="max-w-sm rounded-3xl bg-white/90 border border-white p-7 text-center shadow-xl">
           <h1 className="text-xl font-bold text-indigo-900 mb-2">Не удалось открыть</h1>
           <p className="text-sm text-indigo-700/80">{error}</p>
