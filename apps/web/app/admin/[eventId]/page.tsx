@@ -66,7 +66,7 @@ export default function EventDashboard() {
     title: '', dateTime: '',
     coverImage: '/covers/party/Party-001.jpg',
     textColor: '#000000', fontFamily: 'Great Vibes', textX: 50, textY: 50,
-    templateId: 'powder'
+    templateId: 'mint'
   });
 
   const [localNames, setLocalNames] = useState<Record<string, string>>({});
@@ -93,7 +93,7 @@ export default function EventDashboard() {
             textColor: json.event.textColor || '#000000',
             fontFamily: json.event.fontFamily || 'Great Vibes',
             textX: json.event.textX ?? 50, textY: json.event.textY ?? 50,
-            templateId: json.event.templateId || 'powder'
+            templateId: json.event.templateId || 'mint'
           });
         }
       } else setError('Ошибка данных');

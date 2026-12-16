@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { ThemeProvider } from './context/ThemeContext';
-import ThemeSwitcher from './components/ThemeSwitcher';
-
 // Импортируем выбранные шрифты с поддержкой кириллицы
 import { 
   Montserrat, 
@@ -54,7 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body suppressHydrationWarning>
         <ThemeProvider>
-          <ThemeSwitcher />
+          
           {children}
         </ThemeProvider>
       </body>

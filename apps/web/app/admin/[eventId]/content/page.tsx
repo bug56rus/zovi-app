@@ -226,7 +226,7 @@ export default function ContentEditorPage() {
   const [tokenInput, setTokenInput] = useState('');
   const [checking, setChecking] = useState(false);
   const [title, setTitle] = useState('');
-  const [templateId, setTemplateId] = useState('powder');
+  const [templateId, setTemplateId] = useState('mint');
   const [inviteToken, setInviteToken] = useState('');
   const [content, setContent] = useState<ContentShape | null>(null);
   const [baseline, setBaseline] = useState('');
@@ -251,7 +251,7 @@ export default function ContentEditorPage() {
 
       setToken(candidate);
       setTitle(readText(data.event.title));
-      setTemplateId(readText(data.event.templateId) || 'powder');
+      setTemplateId(readText(data.event.templateId) || 'mint');
       setInviteToken(readText(data.invites?.[0]?.inviteToken));
       setContent(shaped);
       setBaseline(JSON.stringify(shaped));
