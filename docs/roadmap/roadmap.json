@@ -18,7 +18,9 @@
       "match": [
         "project memory",
         "agreed workflow"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "b3d3a2e"
     },
     {
       "id": "crypto",
@@ -41,7 +43,9 @@
       "match": [
         "envelope",
         "wax seal"
-      ]
+      ],
+      "date": "2026-12-14",
+      "commit": "b83d485"
     },
     {
       "id": "music",
@@ -51,7 +55,9 @@
       "match": [
         "soundtrack",
         "music player"
-      ]
+      ],
+      "date": "2026-12-14",
+      "commit": "b83d485"
     },
     {
       "id": "adm-tabs",
@@ -62,7 +68,9 @@
         "tabbed content editor",
         "organizer key",
         "key recovery"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "d6aa44e"
     },
     {
       "id": "adm-auto",
@@ -71,7 +79,9 @@
       "status": "done",
       "match": [
         "auto-enable blocks"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "828c34a"
     },
     {
       "id": "adm-inline",
@@ -80,7 +90,9 @@
       "status": "done",
       "match": [
         "inline inside blocks list"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "f9f5abe"
     },
     {
       "id": "adm-music",
@@ -89,7 +101,9 @@
       "status": "done",
       "match": [
         "soundtrack from content editor"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "53f09c2"
     },
     {
       "id": "tim-icons",
@@ -100,7 +114,9 @@
         "icon set",
         "thematic thin-line",
         "unified timeline icon"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "beca41c"
     },
     {
       "id": "tim-reveal",
@@ -110,16 +126,21 @@
       "match": [
         "timeline reveal",
         "closing ornament"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "4c75d80"
     },
     {
       "id": "dress",
       "phase": "P4",
       "title": "Дресс-код: палитра, рейл с платьями, образы",
-      "status": "planned",
+      "status": "done",
       "match": [
         "dress code"
-      ]
+      ],
+      "autoDone": true,
+      "date": "2026-12-16",
+      "commit": "fd5edf8"
     },
     {
       "id": "order",
@@ -128,7 +149,9 @@
       "status": "done",
       "match": [
         "canonical default block order"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "ade93ca"
     },
     {
       "id": "dedup",
@@ -137,7 +160,9 @@
       "status": "done",
       "match": [
         "move place and greeting"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "0886481"
     },
     {
       "id": "create-form",
@@ -184,7 +209,9 @@
       "match": [
         "palette system",
         "retier palettes"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "5cbc996"
     },
     {
       "id": "pal-picker",
@@ -193,7 +220,9 @@
       "status": "done",
       "match": [
         "pick event palette"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "0659d6d"
     },
     {
       "id": "pal-guest",
@@ -203,7 +232,9 @@
       "match": [
         "paint guest page",
         "guest page, envelope veil"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "42ccbbb"
     },
     {
       "id": "pal-admin",
@@ -213,7 +244,9 @@
       "match": [
         "palette-driven dashboard",
         "content editor chrome"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "0886481"
     },
     {
       "id": "switcher",
@@ -222,7 +255,9 @@
       "status": "done",
       "match": [
         "legacy theme switcher"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "459516b"
     },
     {
       "id": "typo",
@@ -232,7 +267,9 @@
       "match": [
         "apply chosen font"
       ],
-      "pick": "newest"
+      "pick": "newest",
+      "date": "2026-12-16",
+      "commit": "607c19d"
     },
     {
       "id": "docker",
@@ -241,7 +278,9 @@
       "status": "done",
       "match": [
         "docker context"
-      ]
+      ],
+      "date": "2026-12-16",
+      "commit": "920e6a0"
     },
     {
       "id": "prod-verify",

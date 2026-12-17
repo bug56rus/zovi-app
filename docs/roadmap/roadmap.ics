@@ -3,11 +3,144 @@ VERSION:2.0
 PRODID:-//Zovi//Roadmap//RU
 CALSCALE:GREGORIAN
 BEGIN:VEVENT
+UID:zovi-roadmap-memory@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: PROJECT_MEMORY и согласованный порядок работы
+DESCRIPTION:P1 Каркас и приватность · b3d3a2e
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-envelope@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261214
+SUMMARY:готово: Конверт с сургучной печатью и монограммой
+DESCRIPTION:P3 Конверт и звук · b83d485
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-music@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261214
+SUMMARY:готово: Синтезированный саундтрек и кнопка Музыка/Тихо
+DESCRIPTION:P3 Конверт и звук · b83d485
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-adm-tabs@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Редактор наполнения на вкладках и восстановление ключа
+DESCRIPTION:P4 Наполнение и редакторы · d6aa44e
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-adm-auto@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Автовключение секций и баннер скрытых
+DESCRIPTION:P4 Наполнение и редакторы · 828c34a
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-adm-inline@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Наполнение секций прямо внутри блока
+DESCRIPTION:P4 Наполнение и редакторы · f9f5abe
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-adm-music@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Редактор звука для организатора
+DESCRIPTION:P4 Наполнение и редакторы · 53f09c2
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-tim-icons@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Единый тонкий набор иконок и тематические подборки
+DESCRIPTION:P4 Наполнение и редакторы · beca41c
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-tim-reveal@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Пошаговое появление программы по скроллу
+DESCRIPTION:P4 Наполнение и редакторы · 4c75d80
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-dress@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Дресс-код: палитра, рейл с платьями, образы
+DESCRIPTION:P4 Наполнение и редакторы · fd5edf8
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-order@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Канонический порядок блоков и кнопка сброса
+DESCRIPTION:P4 Наполнение и редакторы · ade93ca
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-dedup@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Место и обращение только в наполнении
+DESCRIPTION:P4 Наполнение и редакторы · 0886481
+END:VEVENT
+BEGIN:VEVENT
 UID:zovi-roadmap-survey@zovi
 DTSTAMP:20261217T000000Z
 DTSTART;VALUE=DATE:20261216
 SUMMARY:готово: Анкета: вопросы из survey, поля-подчёркивания
 DESCRIPTION:P4 Наполнение и редакторы
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-pal-system@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: 12 палитр с разделением на тарифы
+DESCRIPTION:P5 Оформление и палитры · 5cbc996
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-pal-picker@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Выбор палитры в редакторе события
+DESCRIPTION:P5 Оформление и палитры · 0659d6d
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-pal-guest@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Гость, конверт и печать в палитре события
+DESCRIPTION:P5 Оформление и палитры · 42ccbbb
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-pal-admin@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Админка и наполнение в палитре события
+DESCRIPTION:P5 Оформление и палитры · 0886481
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-switcher@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Снят старый переключатель темы
+DESCRIPTION:P5 Оформление и палитры · 459516b
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-typo@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Читаемая типографика: рукописная открытка, sans текст
+DESCRIPTION:P5 Оформление и палитры · 607c19d
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-docker@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: .dockerignore: локальные артефакты вне образа
+DESCRIPTION:P6 Тарифы и продакшен · 920e6a0
 END:VEVENT
 BEGIN:VEVENT
 UID:zovi-roadmap-billing@zovi

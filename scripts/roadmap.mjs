@@ -8,6 +8,11 @@
  * Set `pick: "newest"` for items whose final state came from a later commit,
  * and `skipAuto: true` to keep an item under manual control.
  *
+ * git is invoked with execFileSync and an argument array: no shell is involved,
+ * so characters like | in the format string cannot be interpreted as a pipe.
+ * If git history is unavailable the run aborts instead of writing a hollow
+ * calendar.
+ *
  * Usage from the repo root:
  *   node scripts/roadmap.mjs sync
  *   node scripts/roadmap.mjs done <id>
@@ -25,7 +30,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 
 const DIR = path.join('docs', 'roadmap');
 const DATA = path.join(DIR, 'roadmap.json');
@@ -53,21 +58,27 @@ function write(data) {
 function commits() {
   let raw = '';
   try {
-    raw = execSync('git log --date=short --format=%H|%ad|%s', {
+    raw = execFileSync('git', ['log', '--date=short', '--format=%H|%ad|%s'], {
       encoding: 'utf8',
       maxBuffer: 32 * 1024 * 1024,
     });
-  } catch {
-    console.warn('git log недоступен — календарь будет только из roadmap.json');
-    return [];
+  } catch (error) {
+    console.error('git log не отработал:', error.message);
+    console.error('Календарь без истории бессмыслен — прерываю, файлы не перезаписаны.');
+    process.exit(1);
   }
-  return raw
+  const list = raw
     .split('\n')
     .filter(Boolean)
     .map((line) => {
       const [hash, date, ...rest] = line.split('|');
       return { hash: hash.slice(0, 7), date, subject: rest.join('|') };
     });
+  if (list.length === 0) {
+    console.error('git log вернул пусто — прерываю, файлы не перезаписаны.');
+    process.exit(1);
+  }
+  return list;
 }
 
 function phaseOf(subject) {
