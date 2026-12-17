@@ -14,6 +14,7 @@ import ScrollNav, { type NavSection } from '../../components/invite/ScrollNav';
 import InviteExperience from '../../components/invite/InviteExperience';
 import { resolveFont, nonEmptyString, buildCalendarGrid } from '../../lib/invite-ui';
 import { resolvePalette } from '../../lib/palettes';
+import { coverCaption, absoluteCoverUrl } from '../../lib/covers';
 import RsvpSection, { type RsvpGuest } from './RsvpSection';
 
 /**
@@ -111,23 +112,27 @@ export async function generateMetadata(
     nonEmptyString(event.content?.venue?.name) ||
     nonEmptyString(event.location);
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://bsbt-d92r-y79f.gw-1a.dockhost.net';
-  const ogImageUrl = `${baseUrl}/api/og/${cleanToken}`;
+  const caption = coverCaption(event.coverImage);
+  const cover = nonEmptyString(event.coverImage);
+  const shareImage = cover ? absoluteCoverUrl(cover, baseUrl) : '';
+  const summary = `${event.title} · ${formattedDate}${place ? ` · ${place}` : ''}`;
+  const images = shareImage ? [{ url: shareImage, alt: caption }] : [];
 
   return {
-    title: `${event.title} — Приглашение | Зови`,
-    description: `${formattedDate}${place ? ` · ${place}` : ''}. Подтвердите участие!`,
+    title: `${caption} — ${event.title}`,
+    description: summary,
     openGraph: {
-      title: event.title,
-      description: 'Приглашение на мероприятие. Ждем вас!',
+      title: caption,
+      description: summary,
       type: 'website',
       siteName: 'Зови',
-      images: [{ url: ogImageUrl, width: 768, height: 1024, alt: event.title }],
+      images,
     },
     twitter: {
-      card: 'summary_large_image',
-      title: event.title,
-      description: 'Приглашение на мероприятие. Ждем вас!',
-      images: [ogImageUrl],
+      card: shareImage ? 'summary_large_image' : 'summary',
+      title: caption,
+      description: summary,
+      images: shareImage ? [shareImage] : [],
     },
   };
 }
