@@ -2,12 +2,12 @@ import type { Metadata, ResolvingMetadata } from 'next';
 import type { ReactNode } from 'react';
 import InviteCard from '../../components/InviteCard';
 import {
-  GreetingSection,
   CalendarSection,
   VenueSection,
   OutroSection,
   SectionDivider,
 } from '../../components/invite/StaticSections';
+import GreetingLetter from '../../components/invite/GreetingLetter';
 import CountdownSection from '../../components/invite/Countdown';
 import TimingSection from '../../components/invite/TimingSection';
 import DressCodeSection from '../../components/invite/DressCodeSection';
@@ -320,7 +320,7 @@ export default async function InvitePage({ params }: Props) {
 
       case 'greeting':
         return (
-          <GreetingSection
+          <GreetingLetter
             text={greetingText}
             signature={greetingSignature}
             theme={theme}
