@@ -1,0 +1,58 @@
+{
+  "event": {
+    "title": "Виктория и Владимир",
+    "dateTime": "2027-07-10T16:00:00+03:00",
+    "location": "Самарская область, Клявлинский район, Новые Сосны, зд. 9",
+    "description": "Свадьба Виктории и Владимира. Эко-отель RRodnik, зал Green Hall.",
+    "templateId": "mint",
+    "textColor": "#ffffff",
+    "fontFamily": "Great Vibes",
+    "textX": 50,
+    "textY": 66,
+    "showGuests": false
+  },
+  "content": {
+    "blocks": [
+      { "id": "b-envelope", "kind": "envelope", "enabled": true, "order": 0, "kicker": "Откройте наше приглашение", "title": "В & В" },
+      { "id": "b-hero", "kind": "hero", "enabled": true, "order": 1, "kicker": "Приглашение на свадьбу", "title": "" },
+      { "id": "b-greeting", "kind": "greeting", "enabled": true, "order": 2, "kicker": "Приглашение", "title": "Дорогие родные и близкие!" },
+      { "id": "b-calendar", "kind": "calendar", "enabled": true, "order": 3, "kicker": "Сохраните дату", "title": "10 июля 2027" },
+      { "id": "b-venue", "kind": "venue", "enabled": true, "order": 4, "kicker": "Место проведения", "title": "" },
+      { "id": "b-timing", "kind": "timing", "enabled": true, "order": 5, "kicker": "Программа дня", "title": "Как пройдёт наш день" },
+      { "id": "b-dress", "kind": "dressCode", "enabled": true, "order": 6, "kicker": "Дресс-код", "title": "Оттенки нашего лета" },
+      { "id": "b-rsvp", "kind": "rsvp", "enabled": true, "order": 7, "kicker": "", "title": "" },
+      { "id": "b-format", "kind": "format", "enabled": false, "order": 8, "kicker": "", "title": "" },
+      { "id": "b-gifts", "kind": "gifts", "enabled": false, "order": 9, "kicker": "", "title": "" },
+      { "id": "b-photo", "kind": "photoGroup", "enabled": false, "order": 10, "kicker": "", "title": "" },
+      { "id": "b-transfer", "kind": "transfer", "enabled": false, "order": 11, "kicker": "", "title": "" },
+      { "id": "b-outro", "kind": "outro", "enabled": true, "order": 12, "kicker": "До встречи", "title": "Ждём вас!" },
+      { "id": "b-count", "kind": "countdown", "enabled": true, "order": 13, "kicker": "", "title": "" }
+    ],
+    "greeting": "В нашей жизни наступает день, который мы хотим разделить с самыми близкими. Будем счастливы видеть вас на нашей свадьбе — среди сосен, у воды, в кругу тех, кто нам дорог.",
+    "greetingSignature": "Виктория и Владимир",
+    "venue": {
+      "name": "Эко-отель RRodnik · Green Hall",
+      "address": "Самарская область, Клявлинский район, Новые Сосны, зд. 9",
+      "mapProvider": "yandex"
+    },
+    "timing": [
+      { "id": "t1", "time": "15:00", "title": "Сбор гостей", "note": "Аперитив у воды и первые фотографии", "iconKey": "gathering" },
+      { "id": "t2", "time": "16:00", "title": "Церемония", "note": "Самый важный момент дня", "iconKey": "ceremony" },
+      { "id": "t3", "time": "17:00", "title": "Банкет", "note": "Green Hall: ужин, тосты и тёплые слова", "iconKey": "banquet" },
+      { "id": "t4", "time": "19:00", "title": "Первый танец", "note": "И танцы до ночи", "iconKey": "dance" },
+      { "id": "t5", "time": "21:00", "title": "Торт", "note": "Сладкий финал вечера", "iconKey": "cake" },
+      { "id": "t6", "time": "23:00", "title": "Завершение", "note": "Объятия и дорога домой", "iconKey": "finish" }
+    ],
+    "dressCode": {
+      "palette": ["#f2ece1", "#d9c7a7", "#a8bfa1", "#6f8f74", "#c9a2a6"],
+      "womenText": "Будем рады видеть вас в оттенках нашей палитры: айвори, шампань, шалфей и хвоя. Длина любая — от миди до пола. Каблук лучше устойчивый: часть вечера пройдёт на траве и у воды.",
+      "menText": "Костюм или рубашка с брюками в спокойных природных оттенках. Галстук по желанию — вечер тёплый и неформальный.",
+      "womenLooks": ["Платье миди оттенка шалфея", "Костюм цвета айвори", "Платье в пол цвета шампань"],
+      "menLooks": ["Костюм песочного оттенка", "Рубашка айвори и брюки цвета хвои"]
+    },
+    "outro": "Обнимаем и очень ждём. Ваше присутствие — лучший подарок.",
+    "outroSignature": "Виктория и Владимир",
+    "music": { "enabled": true, "trackId": "", "customUrl": "", "volume": 40, "startAfterUnlock": true }
+  },
+  "invites": 5
+}
