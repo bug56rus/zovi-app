@@ -2,4 +2,18 @@ BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:-//Zovi//Roadmap//RU
 CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:zovi-roadmap-survey@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261216
+SUMMARY:готово: Анкета: вопросы из survey, поля-подчёркивания
+DESCRIPTION:P4 Наполнение и редакторы
+END:VEVENT
+BEGIN:VEVENT
+UID:zovi-roadmap-billing@zovi
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261220
+SUMMARY:запланировано: Тарифы: бесплатно 5 ссылок, подписка снимает лимит
+DESCRIPTION:P6 Тарифы и продакшен
+END:VEVENT
 END:VCALENDAR
