@@ -298,7 +298,7 @@ export default function EventDashboard() {
                     <span className="text-xs opacity-60">Шрифт заголовков секций</span>
                   </div>
                 </div>
-                <p className="mt-3 text-xs opacity-60">Открытка, дата, место и монограмма пишутся Great Vibes</p>
+                <p className="mt-3 text-xs opacity-60">Обложка — картинка ссылки в мессенджере и миниатюра в панели. В скролл приглашения она не входит. Открытка, дата и место пишутся Great Vibes.</p>
               </div>
 
               <div className={`rounded-2xl border p-4 text-sm ${card}`}>

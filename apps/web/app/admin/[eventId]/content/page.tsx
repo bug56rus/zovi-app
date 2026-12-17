@@ -618,6 +618,7 @@ export default function ContentEditorPage() {
       return (
         <BlocksEditor
           blocks={content.blocks}
+          cardHref={`/admin/${eventId}`}
           onChange={(blocks) => patch({ blocks })}
           renderContent={(kind) => (CONTENT_KINDS.includes(kind as TabId) ? contentFor(kind) : null)}
         />

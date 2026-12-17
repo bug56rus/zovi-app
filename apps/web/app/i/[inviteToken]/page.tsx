@@ -1,6 +1,5 @@
 import type { Metadata, ResolvingMetadata } from 'next';
 import type { ReactNode } from 'react';
-import InviteCard from '../../components/InviteCard';
 import {
   CalendarSection,
   VenueSection,
@@ -18,9 +17,9 @@ import { resolvePalette } from '../../lib/palettes';
 import RsvpSection, { type RsvpGuest } from './RsvpSection';
 
 /**
- * Guest invitation page, block-driven and palette-driven.
- * The organizer's palette choice paints the page, the envelope veil and the wax
- * seal, so it is visible before the guest taps anything.
+ * Guest invitation: envelope, then a scroll of sections.
+ * The cover card is NOT part of the scroll — it lives in the messenger link
+ * preview and in the organizer's panel. The letter opens the invitation.
  */
 
 interface ContentBlockView {
@@ -133,8 +132,8 @@ export async function generateMetadata(
   };
 }
 
+/** Scroll sections only. `hero` is deliberately absent: the cover is not a section. */
 const IMPLEMENTED: ReadonlySet<string> = new Set([
-  'hero',
   'greeting',
   'calendar',
   'venue',
@@ -146,7 +145,6 @@ const IMPLEMENTED: ReadonlySet<string> = new Set([
 ]);
 
 const NAV_LABELS: Record<string, string> = {
-  hero: 'Открытка',
   greeting: 'Приглашение',
   calendar: 'Дата',
   venue: 'Место',
@@ -158,7 +156,6 @@ const NAV_LABELS: Record<string, string> = {
 };
 
 const DEFAULT_BLOCKS: ContentBlockView[] = [
-  'hero',
   'greeting',
   'calendar',
   'venue',
@@ -183,7 +180,7 @@ function initialsOf(title: string): string {
 }
 
 function essential(kind: string): boolean {
-  return kind === 'hero' || kind === 'rsvp';
+  return kind === 'rsvp';
 }
 
 function textList(value: unknown): string[] {
@@ -289,35 +286,6 @@ export default async function InvitePage({ params }: Props) {
     };
 
     switch (block.kind) {
-      case 'hero':
-        return (
-          <section id="hero" className="w-full max-w-md mx-auto px-4 pt-8 pb-4">
-            {heading.kicker ? (
-              <p className={`text-center text-[10px] font-semibold uppercase tracking-[0.3em] mb-3 ${theme.muted}`}>
-                {heading.kicker}
-              </p>
-            ) : null}
-            {heading.title ? (
-              <h2 className="text-center text-3xl leading-tight mb-6" style={{ fontFamily: font }}>
-                {heading.title}
-              </h2>
-            ) : null}
-            <InviteCard
-              title={event.title}
-              dateTime={event.dateTime}
-              location={venueAddress || venueName}
-              coverImage={event.coverImage}
-              textColor={event.textColor}
-              fontFamily={event.fontFamily}
-              textX={event.textX}
-              textY={event.textY}
-            />
-            <p className={`mt-6 text-center text-[10px] uppercase tracking-[0.3em] ${theme.muted}`}>
-              Листайте вниз
-            </p>
-          </section>
-        );
-
       case 'greeting':
         return (
           <GreetingLetter
@@ -427,7 +395,7 @@ export default async function InvitePage({ params }: Props) {
       >
         <ScrollNav sections={nav} theme={theme} />
 
-        <div className="relative z-10 pt-14">
+        <div className="relative z-10 pt-16">
           {sections.map((section, index) => (
             <div key={section.id}>
               {index > 0 ? <SectionDivider theme={theme} /> : null}

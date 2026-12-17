@@ -16,6 +16,8 @@ export interface BlocksEditorProps {
   onChange: (blocks: BlockRow[]) => void;
   /** Inline content editor for a block, rendered inside its expanded panel. */
   renderContent?: (kind: string) => ReactNode;
+  /** Link to the cover editor: the cover is a share image, not a scroll section. */
+  cardHref?: string;
 }
 
 /** Canonical default order, mirrors DEFAULT_BLOCK_SEEDS in @code/db. */
@@ -57,8 +59,8 @@ const META: Record<string, Meta> = {
     kickerFallback: 'Нажмите на конверт', titleFallback: 'инициалы из названия события',
   },
   hero: {
-    label: 'Обложка', hint: 'Открытка 3:4: заголовок, дата, место',
-    essential: true, ready: true, headings: true, content: false,
+    label: 'Обложка ссылки', hint: 'Картинка в мессенджере и миниатюра в панели',
+    essential: true, ready: true, headings: false, content: false,
     kickerExample: 'Приглашение на свадьбу', titleExample: 'Анна и Пётр',
     kickerFallback: 'без надзаголовка', titleFallback: 'без надписи над открыткой',
   },
@@ -151,10 +153,10 @@ function normalize(blocks: BlockRow[]): BlockRow[] {
   }));
 }
 
-export default function BlocksEditor({ blocks, onChange, renderContent }: BlocksEditorProps) {
+export default function BlocksEditor({ blocks, onChange, renderContent, cardHref }: BlocksEditorProps) {
   const [open, setOpen] = useState<string | null>(null);
   const rows = normalize(blocks);
-  const activeCount = rows.filter((row) => row.enabled && metaOf(row.kind).ready).length;
+  const activeCount = rows.filter((row) => row.kind !== 'hero' && row.enabled && metaOf(row.kind).ready).length;
   const isDefaultOrder = rows.every((row, index) => row.kind === DEFAULT_ORDER[index]);
 
   const commit = (next: BlockRow[]) => {
@@ -204,7 +206,7 @@ export default function BlocksEditor({ blocks, onChange, renderContent }: Blocks
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 tabular-nums">
-          {activeCount} включено
+          {activeCount} секций включено
         </span>
       </div>
 
@@ -291,6 +293,16 @@ export default function BlocksEditor({ blocks, onChange, renderContent }: Blocks
                 </button>
 
                 <div className="shrink-0 flex items-center gap-1">
+                  {row.kind === 'hero' && cardHref ? (
+                    <a
+                      href={cardHref}
+                      aria-label="Настроить обложку"
+                      title="Настроить обложку"
+                      className="w-8 h-8 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 flex items-center justify-center text-xs font-bold hover:bg-indigo-100 active:scale-95 transition"
+                    >
+                      ↗
+                    </a>
+                  ) : null}
                   {canOpen ? (
                     <button
                       type="button"
