@@ -154,6 +154,19 @@ export default function RsvpCard({
     const start = goodRoute.current ?? 0;
     const ok = await attempt(start, body);
 
+    if (ok && questions.length > 0) {
+      try {
+        const res = await fetch(`${API}/i/${inviteToken}/answers`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answers }),
+        });
+        if (!res.ok) setWarn('Отметка сохранена, но ответы не записались. Сообщите организатору.');
+      } catch {
+        setWarn('Отметка сохранена, но ответы не записались. Проверьте связь.');
+      }
+    }
+
     if (ok) {
       setDone(true);
       if (timer.current !== null) window.clearTimeout(timer.current);

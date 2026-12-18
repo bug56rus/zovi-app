@@ -7,6 +7,7 @@ import TimingEditor, { type TimingRow } from '../../../components/admin/TimingEd
 import BlocksEditor, { DEFAULT_ORDER, type BlockRow } from '../../../components/admin/BlocksEditor';
 import MusicEditor, { type MusicSettings } from '../../../components/admin/MusicEditor';
 import DressCodeEditor, { type DressCodeSettings } from '../../../components/admin/DressCodeEditor';
+import SurveyEditor, { type SurveySettings } from '../../../components/admin/SurveyEditor';
 import { resolvePalette } from '../../../lib/palettes';
 
 interface ContentShape {
@@ -19,6 +20,7 @@ interface ContentShape {
   outro: string;
   outroSignature: string;
   music: MusicSettings;
+  survey: SurveySettings;
   [key: string]: unknown;
 }
 
@@ -182,6 +184,12 @@ function shape(source: Record<string, unknown>, legacy?: Record<string, unknown>
     },
     outro: readText(source.outro),
     outroSignature: readText(source.outroSignature),
+    survey: {
+      enabled: (source.survey as Record<string, unknown> | undefined)?.enabled === true,
+      questions: Array.isArray((source.survey as Record<string, unknown> | undefined)?.questions)
+        ? ((source.survey as Record<string, unknown>).questions as SurveySettings['questions'])
+        : [],
+    },
     music: {
       enabled: music.enabled === true,
       customUrl: readText(music.customUrl),
@@ -717,6 +725,28 @@ export default function ContentEditorPage() {
 
           <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
             Ответы сразу попадают в счётчики «Придут / Не уверены / Не придут» на панели события.
+          </p>
+        </>
+      );
+    }
+    if (tab === 'rsvp') {
+      return (
+        <>
+          {stateBar('rsvp')}
+          <div className="rounded-2xl border border-stone-200 bg-white p-4">
+            <label className="flex items-center justify-between gap-3 mb-4">
+              <span className="text-[12px] font-bold text-stone-900">Показывать вопросы гостю</span>
+              <input
+                type="checkbox"
+                checked={content.survey.enabled}
+                onChange={(event) => patch({ survey: { ...content.survey, enabled: event.target.checked } })}
+                className="h-4 w-4 accent-stone-900"
+              />
+            </label>
+            <SurveyEditor value={content.survey} onChange={(survey) => patch({ survey })} />
+          </div>
+          <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
+            Ответы появятся на панели события в блоке «Ответы на анкету».
           </p>
         </>
       );

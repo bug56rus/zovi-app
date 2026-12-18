@@ -5,6 +5,7 @@ import * as dotenv from 'dotenv';
 import { db, events, invites, normalizeContent } from '@code/db';
 import { eq, and } from 'drizzle-orm';
 import crypto from 'crypto';
+import answersRoute from './routes/answers';
 
 dotenv.config();
 
@@ -246,6 +247,7 @@ app.post('/i/:inviteToken/rsvp', async (request, reply) => {
 const start = async () => {
   try {
     const port = Number(process.env.PORT) || 3000;
+    await app.register(answersRoute);
     await app.listen({ port, host: '0.0.0.0' });
     console.log(`🚀 Server listening on http://localhost:${port}`);
   } catch (err) {

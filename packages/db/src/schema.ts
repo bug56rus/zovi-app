@@ -61,6 +61,7 @@ export const invites = pgTable('invites', {
     .on(table.eventId, table.magicToken)
     .where(sql`magic_token IS NOT NULL`),
   statusCheck: check('invites_status_check', sql`${table.status} IN ('going', 'maybe', 'not_going')`),
+  answers: jsonb('answers').notNull().default({}),
 }));
 
 export type Event = InferSelectModel<typeof events>;

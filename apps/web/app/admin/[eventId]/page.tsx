@@ -315,6 +315,40 @@ export default function EventDashboard() {
           {generating ? 'Создаем…' : '+ Создать новую ссылку'}
         </button>
 
+        {(() => {
+            const questions = Array.isArray(content?.survey?.questions) ? content.survey.questions : [];
+            const answered = invites.filter((i: any) => i.answers && Object.keys(i.answers).length > 0);
+            if (questions.length === 0 || answered.length === 0) return null;
+            const labelOf = (id: string) => {
+              const found = questions.find((q: any) => q?.id === id);
+              return found?.label || id;
+            };
+            return (
+              <div className={`mb-8 rounded-2xl border p-5 ${card}`}>
+                <h3 className="text-lg font-semibold mb-1">Ответы на анкету</h3>
+                <p className={`text-xs mb-4 ${muted}`}>Ответили: {answered.length} из {invites.length}</p>
+                <div className="flex flex-col gap-3">
+                  {answered.map((invite: any, index: number) => (
+                    <div key={invite.id} className={`rounded-xl border p-3 ${card}`}>
+                      <p className="text-sm font-bold mb-2">
+                        {localNames[invite.id] || `Гость #${index + 1}`}
+                        <span className="ml-2">{invite.status === 'going' ? '✅' : invite.status === 'maybe' ? '🤔' : invite.status === 'not_going' ? '❌' : '⏳'}</span>
+                      </p>
+                      <dl className="flex flex-col gap-1.5">
+                        {Object.entries(invite.answers).map(([qid, value]) => (
+                          <div key={qid} className="text-[12px]">
+                            <dt className={`font-semibold ${muted}`}>{labelOf(qid)}</dt>
+                            <dd className="font-medium">{Array.isArray(value) ? value.join(', ') : String(value)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
         <h3 className="text-xl font-semibold mb-4">Ваши приглашения ({invites.length})</h3>
         <div className="flex flex-col gap-3">
           {invites.map((invite: any, index: number) => (
