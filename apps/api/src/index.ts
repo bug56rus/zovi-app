@@ -92,7 +92,7 @@ app.get('/events/:eventId', async (request, reply) => {
     event: { ...event, content: normalizeContent(event.content) },
     invites: eventInvites.map(i => ({ 
       id: i.id, 
-      inviteToken: i.inviteToken, 
+      inviteToken: i.inviteToken, answers: i.answers ?? {}, 
       status: i.status, 
       updatedAt: i.updatedAt 
     })) 

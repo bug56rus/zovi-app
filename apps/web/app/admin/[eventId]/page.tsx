@@ -318,7 +318,7 @@ export default function EventDashboard() {
         {(() => {
             const questions = Array.isArray(content?.survey?.questions) ? content.survey.questions : [];
             const answered = invites.filter((i: any) => i.answers && Object.keys(i.answers).length > 0);
-            if (questions.length === 0 || answered.length === 0) return null;
+            if (answered.length === 0) return null;
             const labelOf = (id: string) => {
               const found = questions.find((q: any) => q?.id === id);
               return found?.label || id;
