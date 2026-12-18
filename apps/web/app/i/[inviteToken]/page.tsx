@@ -1,11 +1,11 @@
 import type { Metadata, ResolvingMetadata } from 'next';
 import type { ReactNode } from 'react';
 import {
-  VenueSection,
   OutroSection,
   SectionDivider,
 } from '../../components/invite/StaticSections';
 import CalendarCard from '../../components/invite/CalendarCard';
+import VenueCard from '../../components/invite/VenueCard';
 import GreetingLetter from '../../components/invite/GreetingLetter';
 import CountdownSection from '../../components/invite/Countdown';
 import TimingSection from '../../components/invite/TimingSection';
@@ -318,11 +318,12 @@ export default async function InvitePage({ params }: Props) {
 
       case 'venue':
         return (
-          <VenueSection
+          <VenueCard
             name={venueName}
             address={venueAddress}
             theme={theme}
             font={font}
+            accent={palette.scroll[2]}
             {...heading}
           />
         );
