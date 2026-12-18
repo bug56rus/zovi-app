@@ -9,7 +9,7 @@ import VenueCard from '../../components/invite/VenueCard';
 import GreetingLetter from '../../components/invite/GreetingLetter';
 import CountdownSection from '../../components/invite/Countdown';
 import TimingSection from '../../components/invite/TimingSection';
-import DressCodeSection from '../../components/invite/DressCodeSection';
+import DressCodeCard from '../../components/invite/DressCodeCard';
 import ScrollNav, { type NavSection } from '../../components/invite/ScrollNav';
 import InviteExperience from '../../components/invite/InviteExperience';
 import { resolveFont, nonEmptyString, buildCalendarGrid } from '../../lib/invite-ui';
@@ -341,10 +341,11 @@ export default async function InvitePage({ params }: Props) {
 
       case 'dressCode':
         return (
-          <DressCodeSection
+          <DressCodeCard
             value={dressCode}
             theme={theme}
             font={font}
+            accent={palette.scroll[2]}
             kicker={heading.kicker}
             title={heading.title}
           />
