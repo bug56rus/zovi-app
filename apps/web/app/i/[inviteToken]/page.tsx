@@ -1,13 +1,13 @@
 import type { Metadata, ResolvingMetadata } from 'next';
 import type { ReactNode } from 'react';
 import {
-  OutroSection,
   SectionDivider,
 } from '../../components/invite/StaticSections';
 import CalendarCard from '../../components/invite/CalendarCard';
 import VenueCard from '../../components/invite/VenueCard';
 import GreetingLetter from '../../components/invite/GreetingLetter';
-import CountdownSection from '../../components/invite/Countdown';
+import CountdownCard from '../../components/invite/CountdownCard';
+import OutroCard from '../../components/invite/OutroCard';
 import TimingCard from '../../components/invite/TimingCard';
 import DressCodeCard from '../../components/invite/DressCodeCard';
 import ScrollNav, { type NavSection } from '../../components/invite/ScrollNav';
@@ -356,7 +356,15 @@ export default async function InvitePage({ params }: Props) {
         );
 
       case 'countdown':
-        return <CountdownSection dateTime={event.dateTime} theme={theme} font={font} />;
+        return (
+          <CountdownCard
+            dateTime={event.dateTime}
+            theme={theme}
+            font={font}
+            accent={palette.scroll[2]}
+            {...heading}
+          />
+        );
 
       case 'rsvp':
         return (
@@ -373,11 +381,13 @@ export default async function InvitePage({ params }: Props) {
 
       case 'outro':
         return (
-          <OutroSection
+          <OutroCard
             text={outroText}
             signature={outroSignature}
+            eventTitle={event.title}
             theme={theme}
             font={font}
+            accent={palette.scroll[2]}
             {...heading}
           />
         );
