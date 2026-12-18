@@ -39,7 +39,7 @@ const TABS: readonly { id: TabId; label: string; icon: string }[] = [
   { id: 'music', label: 'Музыка', icon: '🎵' },
 ];
 
-const CONTENT_KINDS: readonly TabId[] = ['greeting', 'timing', 'dressCode', 'venue', 'outro'];
+const CONTENT_KINDS: readonly TabId[] = ['greeting', 'timing', 'dressCode', 'venue', 'rsvp', 'outro'];
 
 const PAYLOAD_LABELS: Record<string, string> = {
   greeting: 'Обращение',
@@ -632,6 +632,25 @@ export default function ContentEditorPage() {
               className="mt-3 w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-stone-400"
             />
           </>
+        );
+
+      case 'rsvp':
+        return (
+          <div>
+            <label className="flex items-center justify-between gap-3 mb-4">
+              <span className="text-[12px] font-bold text-stone-900">Показывать вопросы гостю</span>
+              <input
+                type="checkbox"
+                checked={content.survey.enabled}
+                onChange={(event) => patch({ survey: { ...content.survey, enabled: event.target.checked } })}
+                className="h-4 w-4 accent-stone-900"
+              />
+            </label>
+            <SurveyEditor value={content.survey} onChange={(survey) => patch({ survey })} />
+            <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
+              Ответы появятся на панели события в блоке «Ответы на анкету».
+            </p>
+          </div>
         );
 
       case 'outro':

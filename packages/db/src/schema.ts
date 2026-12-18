@@ -55,13 +55,13 @@ export const invites = pgTable('invites', {
   magicToken: text('magic_token'), // nullable
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  answers: jsonb('answers').notNull().default({}),
 }, (table) => ({
   eventCreatedIdx: index('invites_event_created_idx').on(table.eventId, table.createdAt),
   magicTokenUniq: uniqueIndex('invites_event_magic_uniq')
     .on(table.eventId, table.magicToken)
     .where(sql`magic_token IS NOT NULL`),
   statusCheck: check('invites_status_check', sql`${table.status} IN ('going', 'maybe', 'not_going')`),
-  answers: jsonb('answers').notNull().default({}),
 }));
 
 export type Event = InferSelectModel<typeof events>;

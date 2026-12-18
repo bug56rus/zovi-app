@@ -96,7 +96,7 @@ const META: Record<string, Meta> = {
   },
   rsvp: {
     label: 'Анкета гостя', hint: 'Присутствие и вопросы, без ввода ФИО',
-    essential: false, ready: true, headings: false, content: false,
+    essential: false, ready: true, headings: false, content: true,
     kickerExample: '', titleExample: '', kickerFallback: '', titleFallback: '',
   },
   format: {
