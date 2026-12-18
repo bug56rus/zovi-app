@@ -1,11 +1,11 @@
 import type { Metadata, ResolvingMetadata } from 'next';
 import type { ReactNode } from 'react';
 import {
-  CalendarSection,
   VenueSection,
   OutroSection,
   SectionDivider,
 } from '../../components/invite/StaticSections';
+import CalendarCard from '../../components/invite/CalendarCard';
 import GreetingLetter from '../../components/invite/GreetingLetter';
 import CountdownSection from '../../components/invite/Countdown';
 import TimingSection from '../../components/invite/TimingSection';
@@ -14,6 +14,7 @@ import ScrollNav, { type NavSection } from '../../components/invite/ScrollNav';
 import InviteExperience from '../../components/invite/InviteExperience';
 import { resolveFont, nonEmptyString, buildCalendarGrid } from '../../lib/invite-ui';
 import { resolvePalette } from '../../lib/palettes';
+import { DEFAULT_TRACK_URL } from '../../lib/audio';
 import { coverCaption, absoluteCoverUrl } from '../../lib/covers';
 import RsvpSection, { type RsvpGuest } from './RsvpSection';
 
@@ -238,7 +239,7 @@ export default async function InvitePage({ params }: Props) {
   const musicVolume = typeof content?.music?.volume === 'number' ? content.music.volume : 40;
   const music = {
     enabled: content?.music?.enabled === true,
-    url: nonEmptyString(content?.music?.customUrl),
+    url: nonEmptyString(content?.music?.customUrl) || DEFAULT_TRACK_URL,
     volume: Math.min(100, Math.max(0, musicVolume)),
     startAfterUnlock: content?.music?.startAfterUnlock !== false,
   };
@@ -303,7 +304,17 @@ export default async function InvitePage({ params }: Props) {
         );
 
       case 'calendar':
-        return <CalendarSection dateTime={event.dateTime} theme={theme} font={font} {...heading} />;
+        return (
+          <CalendarCard
+            dateTime={event.dateTime}
+            eventTitle={event.title}
+            place={venueAddress || venueName}
+            theme={theme}
+            font={font}
+            accent={palette.scroll[2]}
+            {...heading}
+          />
+        );
 
       case 'venue':
         return (
