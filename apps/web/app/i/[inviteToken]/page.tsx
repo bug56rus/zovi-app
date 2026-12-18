@@ -8,7 +8,7 @@ import CalendarCard from '../../components/invite/CalendarCard';
 import VenueCard from '../../components/invite/VenueCard';
 import GreetingLetter from '../../components/invite/GreetingLetter';
 import CountdownSection from '../../components/invite/Countdown';
-import TimingSection from '../../components/invite/TimingSection';
+import TimingCard from '../../components/invite/TimingCard';
 import DressCodeCard from '../../components/invite/DressCodeCard';
 import ScrollNav, { type NavSection } from '../../components/invite/ScrollNav';
 import InviteExperience from '../../components/invite/InviteExperience';
@@ -330,10 +330,14 @@ export default async function InvitePage({ params }: Props) {
 
       case 'timing':
         return (
-          <TimingSection
+          <TimingCard
             items={timingRows}
+            dateTime={event.dateTime}
+            eventTitle={event.title}
+            place={venueAddress || venueName}
             theme={theme}
             font={font}
+            accent={palette.scroll[2]}
             kicker={heading.kicker}
             title={heading.title}
           />
