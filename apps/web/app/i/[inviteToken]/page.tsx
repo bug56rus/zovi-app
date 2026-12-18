@@ -16,7 +16,8 @@ import { resolveFont, nonEmptyString, buildCalendarGrid } from '../../lib/invite
 import { resolvePalette } from '../../lib/palettes';
 import { DEFAULT_TRACK_URL } from '../../lib/audio';
 import { coverCaption, absoluteCoverUrl } from '../../lib/covers';
-import RsvpSection, { type RsvpGuest } from './RsvpSection';
+import RsvpCard from './RsvpCard';
+import type { RsvpGuest } from './RsvpSection';
 
 /**
  * Guest invitation: envelope, then a scroll of sections.
@@ -57,6 +58,7 @@ interface InviteContent {
   dressCode?: DressCodeView;
   outro?: string;
   outroSignature?: string;
+  survey?: { enabled?: boolean; questions?: { id: string; label: string; type: string; required?: boolean; options?: string[] }[] };
   music?: {
     enabled?: boolean;
     customUrl?: string;
@@ -161,16 +163,53 @@ const NAV_LABELS: Record<string, string> = {
   outro: 'Финал',
 };
 
-const DEFAULT_BLOCKS: ContentBlockView[] = [
-  'greeting',
-  'calendar',
-  'venue',
-  'timing',
-  'dressCode',
-  'rsvp',
-  'outro',
-  'countdown',
-].map((kind, order) => ({ kind, enabled: true, order, kicker: '', title: '' }));
+const ALL_KINDS: readonly string[] = [
+  'envelope', 'hero', 'greeting', 'calendar', 'venue', 'timing', 'dressCode',
+  'rsvp', 'format', 'gifts', 'photoGroup', 'transfer', 'outro', 'countdown',
+];
+
+const DEFAULT_ENABLED: ReadonlySet<string> = new Set([
+  'envelope', 'hero', 'greeting', 'calendar', 'venue', 'timing', 'rsvp', 'outro', 'countdown',
+]);
+
+/**
+ * Список секций всегда полный: сохранённые значения важнее, недостающие
+ * kinds добавляются с дефолтом. Иначе старое событие молча теряет секцию.
+ */
+function completeBlocks(raw: unknown): ContentBlockView[] {
+  const stored = Array.isArray(raw)
+    ? raw.filter((b): b is Partial<ContentBlockView> => Boolean(b) && typeof (b as ContentBlockView).kind === 'string')
+    : [];
+  const byKind = new Map<string, Partial<ContentBlockView>>();
+  for (const block of stored) byKind.set(String(block.kind), block);
+
+  const out: ContentBlockView[] = [];
+  ALL_KINDS.forEach((kind, index) => {
+    const saved = byKind.get(kind);
+    byKind.delete(kind);
+    const order = typeof saved?.order === 'number' && Number.isFinite(saved.order) ? saved.order : index;
+    out.push({
+      kind,
+      enabled: saved ? saved.enabled === true : DEFAULT_ENABLED.has(kind),
+      order,
+      kicker: typeof saved?.kicker === 'string' ? saved.kicker : '',
+      title: typeof saved?.title === 'string' ? saved.title : '',
+    });
+  });
+
+  let tail = ALL_KINDS.length;
+  for (const block of byKind.values()) {
+    out.push({
+      kind: String(block.kind),
+      enabled: block.enabled === true,
+      order: typeof block.order === 'number' ? block.order : tail++,
+      kicker: typeof block.kicker === 'string' ? block.kicker : '',
+      title: typeof block.title === 'string' ? block.title : '',
+    });
+  }
+
+  return out.sort((a, b) => a.order - b.order).map((block, index) => ({ ...block, order: index }));
+}
 
 const STOP_WORDS: ReadonlySet<string> = new Set(['и', '&', 'and', 'the', 'на', 'в', 'для']);
 
@@ -183,10 +222,6 @@ function initialsOf(title: string): string {
   if (words.length === 0) return '✦';
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
-}
-
-function essential(kind: string): boolean {
-  return kind === 'rsvp';
 }
 
 function textList(value: unknown): string[] {
@@ -274,16 +309,10 @@ export default async function InvitePage({ params }: Props) {
     }
   };
 
-  const source = Array.isArray(content?.blocks) && content?.blocks?.length
-    ? (content?.blocks as ContentBlockView[])
-    : DEFAULT_BLOCKS;
-
-  const ordered = source
-    .filter((block) => block && IMPLEMENTED.has(block.kind))
-    .filter((block) => block.enabled !== false || essential(block.kind))
-    .filter((block) => hasData(block.kind))
-    .slice()
-    .sort((a, b) => a.order - b.order);
+  const ordered = completeBlocks(content?.blocks)
+    .filter((block) => IMPLEMENTED.has(block.kind))
+    .filter((block) => block.enabled)
+    .filter((block) => hasData(block.kind));
 
   const renderBlock = (block: ContentBlockView): ReactNode => {
     const heading = {
@@ -368,14 +397,17 @@ export default async function InvitePage({ params }: Props) {
 
       case 'rsvp':
         return (
-          <RsvpSection
+          <RsvpCard
             inviteToken={cleanToken}
             currentStatus={data.currentGuestStatus ?? undefined}
-            templateId={event.templateId ?? undefined}
+            survey={content?.survey}
             showGuests={event.showGuests === true}
             guests={guestList}
             theme={theme}
             font={font}
+            accent={palette.scroll[2]}
+            kicker={heading.kicker}
+            title={heading.title}
           />
         );
 

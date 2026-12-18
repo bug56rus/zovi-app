@@ -141,7 +141,7 @@ export const BLOCK_META: readonly BlockMeta[] = [
     kind: 'rsvp',
     label: 'Анкета гостя',
     hint: 'Присутствие, число человек, вопросы. Без ввода ФИО',
-    essential: true,
+    essential: false,
   },
   {
     kind: 'photoGroup',
