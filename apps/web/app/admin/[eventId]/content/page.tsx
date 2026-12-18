@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import TimingEditor, { type TimingRow } from '../../../components/admin/TimingEditor';
-import BlocksEditor, { type BlockRow } from '../../../components/admin/BlocksEditor';
+import BlocksEditor, { DEFAULT_ORDER, type BlockRow } from '../../../components/admin/BlocksEditor';
 import MusicEditor, { type MusicSettings } from '../../../components/admin/MusicEditor';
 import DressCodeEditor, { type DressCodeSettings } from '../../../components/admin/DressCodeEditor';
 import { resolvePalette } from '../../../lib/palettes';
@@ -24,7 +24,7 @@ interface ContentShape {
 
 const API = process.env.NEXT_PUBLIC_API_URL || '';
 
-type TabId = 'blocks' | 'greeting' | 'timing' | 'dressCode' | 'venue' | 'outro' | 'music';
+type TabId = 'blocks' | 'greeting' | 'timing' | 'dressCode' | 'venue' | 'rsvp' | 'outro' | 'music';
 
 const TABS: readonly { id: TabId; label: string; icon: string }[] = [
   { id: 'blocks', label: 'Секции', icon: '🧩' },
@@ -32,6 +32,7 @@ const TABS: readonly { id: TabId; label: string; icon: string }[] = [
   { id: 'timing', label: 'Программа', icon: '🕒' },
   { id: 'dressCode', label: 'Дресс-код', icon: '🎨' },
   { id: 'venue', label: 'Место', icon: '📍' },
+  { id: 'rsvp', label: 'Анкета', icon: '✍️' },
   { id: 'outro', label: 'Финал', icon: '✨' },
   { id: 'music', label: 'Музыка', icon: '🎵' },
 ];
@@ -117,13 +118,53 @@ function withEnabled(content: ContentShape, kinds: string[]): ContentShape {
   };
 }
 
+const DEFAULT_ENABLED: ReadonlySet<string> = new Set([
+  'envelope', 'hero', 'greeting', 'calendar', 'venue', 'timing', 'rsvp', 'outro', 'countdown',
+]);
+
+/** Достраивает список до канонических 14, сохраняя настройки организатора. */
+function completeBlocks(raw: unknown): BlockRow[] {
+  const stored = Array.isArray(raw)
+    ? raw.filter((b): b is Partial<BlockRow> => Boolean(b) && typeof (b as BlockRow).kind === 'string')
+    : [];
+  const byKind = new Map<string, Partial<BlockRow>>();
+  for (const block of stored) byKind.set(String(block.kind), block);
+
+  const out: BlockRow[] = [];
+  DEFAULT_ORDER.forEach((kind, index) => {
+    const saved = byKind.get(kind);
+    byKind.delete(kind);
+    const order = typeof saved?.order === 'number' && Number.isFinite(saved.order) ? saved.order : index;
+    out.push({
+      kind,
+      enabled: saved ? saved.enabled === true : DEFAULT_ENABLED.has(kind),
+      order,
+      kicker: typeof saved?.kicker === 'string' ? saved.kicker : '',
+      title: typeof saved?.title === 'string' ? saved.title : '',
+    });
+  });
+
+  let tail = DEFAULT_ORDER.length;
+  for (const block of byKind.values()) {
+    out.push({
+      kind: String(block.kind),
+      enabled: block.enabled === true,
+      order: typeof block.order === 'number' ? block.order : tail++,
+      kicker: typeof block.kicker === 'string' ? block.kicker : '',
+      title: typeof block.title === 'string' ? block.title : '',
+    });
+  }
+
+  return out.sort((a, b) => a.order - b.order).map((block, index) => ({ ...block, order: index }));
+}
+
 function shape(source: Record<string, unknown>, legacy?: Record<string, unknown>): ContentShape {
   const venue = (source.venue ?? {}) as Record<string, unknown>;
   const music = (source.music ?? {}) as Record<string, unknown>;
   const dress = (source.dressCode ?? {}) as Record<string, unknown>;
   return {
     ...source,
-    blocks: Array.isArray(source.blocks) ? (source.blocks as BlockRow[]) : [],
+    blocks: completeBlocks(source.blocks),
     greeting: readText(source.greeting) || readText(legacy?.description),
     greetingSignature: readText(source.greetingSignature),
     venue: {
@@ -496,6 +537,7 @@ export default function ContentEditorPage() {
   const dotFor = (id: TabId): string => {
     if (id === 'blocks') return 'bg-current opacity-50';
     if (id === 'music') return content.music.enabled ? 'bg-emerald-400' : 'bg-current opacity-30';
+    if (id === 'rsvp') return isEnabled(content, 'rsvp') ? 'bg-emerald-400' : 'bg-current opacity-30';
     if (!hasPayload(content, id)) return 'bg-current opacity-30';
     return isEnabled(content, id) ? 'bg-emerald-400' : 'bg-amber-400';
   };
@@ -622,6 +664,61 @@ export default function ContentEditorPage() {
           onChange={(blocks) => patch({ blocks })}
           renderContent={(kind) => (CONTENT_KINDS.includes(kind as TabId) ? contentFor(kind) : null)}
         />
+      );
+    }
+    if (tab === 'rsvp') {
+      const on = isEnabled(content, 'rsvp');
+      return (
+        <>
+          {stateBar('rsvp')}
+          <h3 className="text-base font-bold text-stone-900">Анкета гостя</h3>
+          <p className="text-xs text-stone-500 mt-0.5 mb-4">
+            Гость отмечает присутствие. Ответ видит только организатор.
+          </p>
+
+          <div className="rounded-2xl border border-stone-200 bg-white p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+              Что увидит гость
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <span className="rounded-full bg-emerald-100 px-3 py-1.5 text-[11px] font-bold text-emerald-700">✅ Приду</span>
+              <span className="rounded-full bg-amber-100 px-3 py-1.5 text-[11px] font-bold text-amber-700">🤔 Не уверен</span>
+              <span className="rounded-full bg-rose-100 px-3 py-1.5 text-[11px] font-bold text-rose-700">❌ Не приду</span>
+            </div>
+            <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
+              Имена гостей не спрашиваются: ссылка персональная, ответ привязан к ней.
+              Список других гостей показывается только если включён показ в настройках события.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setBlock('rsvp', !on)}
+            className={
+              'mt-4 w-full rounded-full px-4 py-3 text-sm font-bold transition active:scale-95 ' +
+              (on
+                ? 'border border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                : 'bg-stone-900 text-white shadow-lg hover:brightness-110')
+            }
+          >
+            {on ? 'Выключить анкету у гостя' : 'Включить анкету у гостя'}
+          </button>
+
+          {inviteToken ? (
+            <a
+              href={'/i/' + inviteToken + '#rsvp'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 block rounded-full border border-stone-200 bg-white px-4 py-2.5 text-center text-[11px] font-bold text-stone-700 hover:bg-stone-50 active:scale-95 transition"
+            >
+              Открыть анкету в превью ↗
+            </a>
+          ) : null}
+
+          <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
+            Ответы сразу попадают в счётчики «Придут / Не уверены / Не придут» на панели события.
+          </p>
+        </>
       );
     }
     if (tab === 'music') {
