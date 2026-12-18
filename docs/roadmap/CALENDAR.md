@@ -243,6 +243,7 @@
 
 | Тип | Фаза | Что | Статус | Коммит |
 |---|---|---|---|---|
+| коммит | P4 Наполнение и редакторы | fix: invoke git without a shell so roadmap history is not lost | готово | a6dcdf7 |
 | коммит | P4 Наполнение и редакторы | feat: auto-close roadmap items from commits and keep a latest export folder | готово | efec1c9 |
 
 ## 2026-12-20

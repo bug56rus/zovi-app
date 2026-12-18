@@ -153,6 +153,7 @@
 "2026-12-16","коммит","P1","docs: record architecture, decisions and debts in project memory","готово","b3d3a2e",""
 "2026-12-16","коммит","P3","feat(web): let organizer control soundtrack from content editor","готово","53f09c2",""
 "2026-12-16","веха","P6","Прод пересобран, палитры видны гостю","готово","",""
+"2026-12-17","коммит","P4","fix: invoke git without a shell so roadmap history is not lost","готово","a6dcdf7",""
 "2026-12-17","коммит","P4","feat: auto-close roadmap items from commits and keep a latest export folder","готово","efec1c9",""
 "2026-12-20","план","P6","Тарифы: бесплатно 5 ссылок, подписка снимает лимит","запланировано","","Палитры и иконки уже помечены tier"
 "","план","P1","Шифрование свободных ответов гостя на клиенте","запланировано","","Заявлено в модели, не реализовано"
