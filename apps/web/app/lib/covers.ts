@@ -21,11 +21,11 @@ export const COVER_CATEGORIES: readonly CoverCategory[] = [
   {
     "id": "romantic",
     "label": "Романтика",
-    "caption": "Приглашение на праздник",
+    "caption": "Приглашение на вечер",
     "covers": [
-      "/covers/romantic/Romantic-001.jpg",
-      "/covers/romantic/Romantic-002.jpg",
-      "/covers/romantic/Romantic-003.jpg"
+      "/covers/romantic/001.png",
+      "/covers/romantic/002.png",
+      "/covers/romantic/003.png"
     ]
   },
   {
@@ -33,9 +33,10 @@ export const COVER_CATEGORIES: readonly CoverCategory[] = [
     "label": "Вечеринка",
     "caption": "Приглашение на вечеринку",
     "covers": [
-      "/covers/party/Party-001.jpg",
-      "/covers/party/Party-002.jpg",
-      "/covers/party/Party-003.jpg"
+      "/covers/party/001.png",
+      "/covers/party/002.png",
+      "/covers/party/003.png",
+      "/covers/party/004.png"
     ]
   },
   {
@@ -43,9 +44,9 @@ export const COVER_CATEGORIES: readonly CoverCategory[] = [
     "label": "Детский праздник",
     "caption": "Приглашение на праздник",
     "covers": [
-      "/covers/children/Children-001.jpg",
-      "/covers/children/Children-002.jpg",
-      "/covers/children/Children-003.jpg"
+      "/covers/children/001.png",
+      "/covers/children/002.png",
+      "/covers/children/003.png"
     ]
   },
   {
@@ -53,10 +54,9 @@ export const COVER_CATEGORIES: readonly CoverCategory[] = [
     "label": "Новый год",
     "caption": "Приглашение на Новый год",
     "covers": [
-      "/covers/newyear/NewYear-001.jpg",
-      "/covers/newyear/NewYear-002.jpg",
-      "/covers/newyear/NewYear-003.jpg",
-      "/covers/newyear/NewYear-004.jpg"
+      "/covers/newyear/001.png",
+      "/covers/newyear/002.png",
+      "/covers/newyear/003.png"
     ]
   },
   {
@@ -64,9 +64,8 @@ export const COVER_CATEGORIES: readonly CoverCategory[] = [
     "label": "Корпоратив",
     "caption": "Приглашение на корпоратив",
     "covers": [
-      "/covers/business/Business-001.jpg",
-      "/covers/business/Business-002.jpg",
-      "/covers/business/Business-003.jpg"
+      "/covers/business/001.png",
+      "/covers/business/002.png"
     ]
   }
 ];
