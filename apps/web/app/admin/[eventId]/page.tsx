@@ -244,9 +244,15 @@ export default function EventDashboard() {
   @page { size: A4; margin: 14mm; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #1c1917; }
-  .toolbar { position: sticky; top: 0; display: flex; gap: 10px; align-items: center; padding: 12px 16px; background: #1c1917; color: #fff; }
-  .toolbar button { border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 700; font-size: 13px; cursor: pointer; background: #fff; color: #1c1917; }
-  .toolbar span { font-size: 12px; opacity: .8; }
+  .toolbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; padding: 12px 16px; background: #1c1917; color: #fff; user-select: none; -webkit-user-select: none; box-shadow: 0 6px 18px rgba(0,0,0,.28); }
+  .toolbar button { border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 700; font-size: 13px; cursor: pointer; transition: transform .12s ease, filter .12s ease, background .12s ease; }
+  .toolbar button:active { transform: scale(.96); }
+  .toolbar button:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
+  .toolbar .primary { background: #fff; color: #1c1917; }
+  .toolbar .primary:hover { filter: brightness(.94); }
+  .toolbar .ghost { margin-left: auto; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.45); }
+  .toolbar .ghost:hover { background: #be123c; border-color: #be123c; }
+  .toolbar .hint { font-size: 12px; opacity: .82; }
   .sheet { padding: 22px 26px 34px; }
   h1 { font-size: 24px; margin: 0 0 4px; }
   .sub { font-size: 13px; color: #57534e; margin: 0 0 2px; }
@@ -268,8 +274,9 @@ export default function EventDashboard() {
 </style></head>
 <body>
   <div class="toolbar">
-    <button onclick="window.print()">Сохранить в PDF</button>
-    <span>В диалоге печати выберите «Сохранить как PDF»</span>
+    <button class="primary" onclick="window.print()">🖨 Сохранить в PDF</button>
+    <span class="hint" id="hint">В диалоге печати выберите «Сохранить как PDF»</span>
+    <button class="ghost" onclick="closeReport()" title="Закрыть вкладку — Esc или ⌘W">✕ Закрыть</button>
   </div>
   <div class="sheet">
     <h1>${esc(event.title)}</h1>
@@ -287,6 +294,22 @@ export default function EventDashboard() {
     </table>
     <footer><span>Зови · список гостей</span><span>Сформировано ${esc(new Date().toLocaleString('ru-RU'))}</span></footer>
   </div>
+<script>
+  function closeReport() {
+    try { window.close(); } catch (e) {}
+    setTimeout(function () {
+      var hint = document.getElementById('hint');
+      if (hint) hint.textContent = 'Браузер не дал закрыть вкладку — закройте её вручную: ⌘W';
+    }, 150);
+  }
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') closeReport();
+  });
+  window.addEventListener('afterprint', function () {
+    var hint = document.getElementById('hint');
+    if (hint) hint.textContent = 'Готово. Закройте вкладку кнопкой «Закрыть» или клавишей Esc.';
+  });
+</script>
 </body></html>`;
 
     const win = window.open('', '_blank', 'width=980,height=760');
