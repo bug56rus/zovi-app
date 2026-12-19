@@ -199,6 +199,105 @@ export default function EventDashboard() {
   const notGoingCount = invites.filter((i: any) => i.status === 'not_going').length;
   const maybeCount = invites.filter((i: any) => i.status === 'maybe').length;
 
+  const exportPdf = () => {
+    playClick();
+    if (!invites.length) { alert('Список гостей пуст — выгружать нечего.'); return; }
+
+    const questions = Array.isArray(content?.survey?.questions) ? content.survey.questions : [];
+    const labelOf = (id: string) => {
+      const found = questions.find((question: any) => question?.id === id);
+      const label = typeof found?.label === 'string' ? found.label.trim() : '';
+      return label || 'Вопрос';
+    };
+    const statusText = (value: string) =>
+      value === 'going' ? 'Придёт' : value === 'maybe' ? 'Не уверен' : value === 'not_going' ? 'Не придёт' : 'Нет ответа';
+    const esc = (value: unknown) =>
+      String(value ?? '').replace(/[&<>"]/g, (ch) =>
+        ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : '&quot;',
+      );
+
+    const rows = invites
+      .map((invite: any, index: number) => {
+        const entries = Object.entries(invite.answers ?? {}).filter(([, value]) =>
+          Array.isArray(value) ? value.length > 0 : String(value ?? '').trim().length > 0,
+        );
+        const answers = entries.length
+          ? entries
+              .map(([id, value]) =>
+                `<div class="answer"><b>${esc(labelOf(id))}:</b> ${esc(Array.isArray(value) ? value.join(', ') : value)}</div>`,
+              )
+              .join('')
+          : '<span class="muted">—</span>';
+        return `<tr>
+          <td class="num">${index + 1}</td>
+          <td class="name">${esc(localNames[invite.id] || `Гость #${index + 1}`)}</td>
+          <td class="status s-${esc(invite.status || 'none')}">${esc(statusText(invite.status))}</td>
+          <td>${answers}</td>
+        </tr>`;
+      })
+      .join('');
+
+    const html = `<!doctype html>
+<html lang="ru"><head><meta charset="utf-8" />
+<title>${esc(event.title)} — список гостей</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #1c1917; }
+  .toolbar { position: sticky; top: 0; display: flex; gap: 10px; align-items: center; padding: 12px 16px; background: #1c1917; color: #fff; }
+  .toolbar button { border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 700; font-size: 13px; cursor: pointer; background: #fff; color: #1c1917; }
+  .toolbar span { font-size: 12px; opacity: .8; }
+  .sheet { padding: 22px 26px 34px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { font-size: 13px; color: #57534e; margin: 0 0 2px; }
+  .counts { display: flex; gap: 8px; margin: 14px 0 18px; flex-wrap: wrap; }
+  .chip { border: 1px solid #e7e5e4; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { border: 1px solid #e7e5e4; padding: 8px 9px; vertical-align: top; text-align: left; }
+  th { background: #fafaf9; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #57534e; }
+  tr { break-inside: avoid; }
+  .num { width: 34px; color: #a8a29e; }
+  .name { width: 150px; font-weight: 700; }
+  .status { width: 92px; font-weight: 700; }
+  .s-going { color: #047857; } .s-maybe { color: #b45309; } .s-not_going { color: #be123c; } .s-none { color: #78716c; }
+  .answer { margin: 0 0 3px; }
+  .answer b { color: #57534e; font-weight: 600; }
+  .muted { color: #a8a29e; }
+  footer { margin-top: 18px; font-size: 11px; color: #78716c; display: flex; justify-content: space-between; }
+  @media print { .toolbar { display: none; } .sheet { padding: 0; } }
+</style></head>
+<body>
+  <div class="toolbar">
+    <button onclick="window.print()">Сохранить в PDF</button>
+    <span>В диалоге печати выберите «Сохранить как PDF»</span>
+  </div>
+  <div class="sheet">
+    <h1>${esc(event.title)}</h1>
+    <p class="sub">${esc(dateLine(event.dateTime))}</p>
+    <p class="sub">${esc(placeLine || 'Место не указано')}</p>
+    <div class="counts">
+      <span class="chip">Всего: ${invites.length}</span>
+      <span class="chip">Придут: ${goingCount}</span>
+      <span class="chip">Не уверены: ${maybeCount}</span>
+      <span class="chip">Не придут: ${notGoingCount}</span>
+    </div>
+    <table>
+      <thead><tr><th>№</th><th>Гость</th><th>Статус</th><th>Ответы анкеты</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <footer><span>Зови · список гостей</span><span>Сформировано ${esc(new Date().toLocaleString('ru-RU'))}</span></footer>
+  </div>
+</body></html>`;
+
+    const win = window.open('', '_blank', 'width=980,height=760');
+    if (!win) { alert('Браузер заблокировал окно. Разрешите всплывающие окна для этого сайта и повторите.'); return; }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    window.setTimeout(() => { try { win.focus(); win.print(); } catch { /* пользователь нажмёт сам */ } }, 450);
+  };
+
+
   return shell(
     <>
       {isPreviewOpen && (
@@ -315,7 +414,16 @@ export default function EventDashboard() {
           {generating ? 'Создаем…' : '+ Создать новую ссылку'}
         </button>
 
-        <h3 className="text-xl font-semibold mb-4">Ваши приглашения ({invites.length})</h3>
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <h3 className="text-xl font-semibold">Ваши приглашения ({invites.length})</h3>
+          <button
+            onClick={exportPdf}
+            className={`shrink-0 px-4 py-2 text-xs font-bold border active:scale-95 transition hover:scale-105 ${btnSecondary}`}
+            title="Выгрузить список гостей в PDF"
+          >
+            🖨 PDF
+          </button>
+        </div>
         <div className="flex flex-col gap-3">
           {invites.map((invite: any, index: number) => {
             const surveyQuestions = Array.isArray(content?.survey?.questions) ? content.survey.questions : [];
