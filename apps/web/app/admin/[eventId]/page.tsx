@@ -315,57 +315,57 @@ export default function EventDashboard() {
           {generating ? 'Создаем…' : '+ Создать новую ссылку'}
         </button>
 
-        {(() => {
-            const questions = Array.isArray(content?.survey?.questions) ? content.survey.questions : [];
-            const answered = invites.filter((i: any) => i.answers && Object.keys(i.answers).length > 0);
-            if (answered.length === 0) return null;
-            const labelOf = (id: string) => {
-              const found = questions.find((q: any) => q?.id === id);
-              return found?.label || id;
-            };
-            return (
-              <div className={`mb-8 rounded-2xl border p-5 ${card}`}>
-                <h3 className="text-lg font-semibold mb-1">Ответы на анкету</h3>
-                <p className={`text-xs mb-4 ${muted}`}>Ответили: {answered.length} из {invites.length}</p>
-                <div className="flex flex-col gap-3">
-                  {answered.map((invite: any, index: number) => (
-                    <div key={invite.id} className={`rounded-xl border p-3 ${card}`}>
-                      <p className="text-sm font-bold mb-2">
-                        {localNames[invite.id] || `Гость #${index + 1}`}
-                        <span className="ml-2">{invite.status === 'going' ? '✅' : invite.status === 'maybe' ? '🤔' : invite.status === 'not_going' ? '❌' : '⏳'}</span>
-                      </p>
-                      <dl className="flex flex-col gap-1.5">
-                        {Object.entries(invite.answers).map(([qid, value]) => (
-                          <div key={qid} className="text-[12px]">
-                            <dt className={`font-semibold ${muted}`}>{labelOf(qid)}</dt>
-                            <dd className="font-medium">{Array.isArray(value) ? value.join(', ') : String(value)}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
-
         <h3 className="text-xl font-semibold mb-4">Ваши приглашения ({invites.length})</h3>
         <div className="flex flex-col gap-3">
-          {invites.map((invite: any, index: number) => (
-            <div key={invite.id} className={`flex items-center justify-between p-4 rounded-2xl ${card}`}>
-              <div className="flex items-center gap-2 min-w-0">
-                <strong className="text-lg truncate">{localNames[invite.id] || `Гость #${index + 1}`}</strong>
-                <button onClick={() => renameGuest(invite.id)} className="opacity-60 hover:opacity-100 px-1" title="Переименовать">✏️</button>
-                <span>{invite.status === 'going' ? '✅' : invite.status === 'maybe' ? '🤔' : invite.status === 'not_going' ? '❌' : '⏳'}</span>
+          {invites.map((invite: any, index: number) => {
+            const surveyQuestions = Array.isArray(content?.survey?.questions) ? content.survey.questions : [];
+            const answerEntries = Object.entries(invite.answers ?? {}).filter(([, value]) =>
+              Array.isArray(value) ? value.length > 0 : String(value ?? '').trim().length > 0,
+            );
+            const labelOf = (id: string) => {
+              const found = surveyQuestions.find((question: any) => question?.id === id);
+              const label = typeof found?.label === 'string' ? found.label.trim() : '';
+              return label || 'Вопрос';
+            };
+            const statusIcon =
+              invite.status === 'going' ? '✅' : invite.status === 'maybe' ? '🤔' : invite.status === 'not_going' ? '❌' : '⏳';
+
+            return (
+              <div key={invite.id} className={`rounded-2xl overflow-hidden ${card}`}>
+                <div className="flex items-center justify-between gap-2 p-4">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <strong className="text-lg truncate">{localNames[invite.id] || `Гость #${index + 1}`}</strong>
+                    <button onClick={() => renameGuest(invite.id)} className="opacity-60 hover:opacity-100 px-1" title="Переименовать">✏️</button>
+                    <span>{statusIcon}</span>
+                    {answerEntries.length > 0 ? (
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold border ${btnSecondary}`}>
+                        💬 {answerEntries.length}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex gap-2 text-sm shrink-0">
+                    <a href={`/i/${invite.inviteToken}`} target="_blank" rel="noopener noreferrer" onClick={() => playClick()} className={`px-3 py-2 font-medium border active:scale-95 ${btnSecondary}`}>👁</a>
+                    <button onClick={() => copyLink(invite.inviteToken)} className={`px-3 py-2 font-medium border active:scale-95 ${btnSecondary}`}>📋</button>
+                    <button onClick={() => shareInvite(invite.inviteToken)} className={`px-3 py-2 font-medium border active:scale-95 ${btnSecondary}`}>↗</button>
+                    <button onClick={() => deleteInvite(invite.id)} className="px-3 py-2 bg-rose-500/20 text-rose-500 rounded-xl hover:bg-rose-500/40 active:scale-95 font-medium">✕</button>
+                  </div>
+                </div>
+
+                {answerEntries.length > 0 ? (
+                  <dl className={`px-4 pb-4 pt-3 border-t flex flex-col gap-2 ${dark ? 'border-white/10' : 'border-black/5'}`}>
+                    {answerEntries.map(([questionId, value]) => (
+                      <div key={questionId} className="text-[12px] leading-relaxed">
+                        <dt className={`font-semibold ${muted}`}>{labelOf(questionId)}</dt>
+                        <dd className="font-medium break-words">
+                          {Array.isArray(value) ? value.join(', ') : String(value)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : null}
               </div>
-              <div className="flex gap-2 text-sm shrink-0">
-                <a href={`/i/${invite.inviteToken}`} target="_blank" rel="noopener noreferrer" onClick={() => playClick()} className={`px-3 py-2 font-medium border active:scale-95 ${btnSecondary}`}>👁</a>
-                <button onClick={() => copyLink(invite.inviteToken)} className={`px-3 py-2 font-medium border active:scale-95 ${btnSecondary}`}>📋</button>
-                <button onClick={() => shareInvite(invite.inviteToken)} className={`px-3 py-2 font-medium border active:scale-95 ${btnSecondary}`}>↗</button>
-                <button onClick={() => deleteInvite(invite.id)} className="px-3 py-2 bg-rose-500/20 text-rose-500 rounded-xl hover:bg-rose-500/40 active:scale-95 font-medium">✕</button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </>
