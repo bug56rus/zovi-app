@@ -1,919 +1,582 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { useParams } from 'next/navigation';
-import TimingEditor, { type TimingRow } from '../../../components/admin/TimingEditor';
-import BlocksEditor, { DEFAULT_ORDER, type BlockRow } from '../../../components/admin/BlocksEditor';
-import MusicEditor, { type MusicSettings } from '../../../components/admin/MusicEditor';
-import DressCodeEditor, { type DressCodeSettings } from '../../../components/admin/DressCodeEditor';
-import SurveyEditor, { type SurveySettings } from '../../../components/admin/SurveyEditor';
 import MainEditor from '../../../components/admin/MainEditor';
+import TimingEditor from '../../../components/admin/TimingEditor';
+import DressCodeEditor from '../../../components/admin/DressCodeEditor';
+import MusicEditor from '../../../components/admin/MusicEditor';
+import SurveyEditor from '../../../components/admin/SurveyEditor';
 import { resolvePalette } from '../../../lib/palettes';
+import { playClick } from '../../../utils/sound';
+
+/**
+ * Наполнение — аккордеон: заголовок раздела виден всегда, клик раскрывает
+ * его редактор. Тела остаются смонтированными, поэтому черновики не теряются
+ * при сворачивании. Лента сверху раскрывает и подводит к нужному разделу.
+ */
+
+type TimingValue = ComponentProps<typeof TimingEditor>['items'];
+type DressValue = ComponentProps<typeof DressCodeEditor>['value'];
+type MusicValue = ComponentProps<typeof MusicEditor>['value'];
+type SurveyValue = ComponentProps<typeof SurveyEditor>['value'];
+
+interface BlockRow { kind: string; enabled: boolean; order: number; kicker: string; title: string }
 
 interface ContentShape {
   blocks: BlockRow[];
   greeting: string;
   greetingSignature: string;
-  venue: { name: string; address: string; [key: string]: unknown };
-  timing: TimingRow[];
-  dressCode: DressCodeSettings;
+  venue: { name: string; address: string };
+  timing: TimingValue;
+  dressCode: DressValue;
   outro: string;
   outroSignature: string;
-  music: MusicSettings;
-  survey: SurveySettings;
-  [key: string]: unknown;
+  survey: SurveyValue;
+  music: MusicValue;
 }
 
-const API = process.env.NEXT_PUBLIC_API_URL || '';
+const SECTIONS = [
+  { id: 'main', label: 'Основное', icon: '⚙️', hint: 'Название, дата, обложка и палитра' },
+  { id: 'order', label: 'Секции', icon: '🧩', hint: 'Порядок и видимость у гостя' },
+  { id: 'greeting', label: 'Обращение', icon: '✉️', hint: 'Письмо и подпись' },
+  { id: 'timing', label: 'Программа дня', icon: '🕒', hint: 'Тайминг и иконки' },
+  { id: 'dressCode', label: 'Дресс-код', icon: '🎨', hint: 'Палитра и образы' },
+  { id: 'venue', label: 'Место', icon: '📍', hint: 'Площадка и адрес' },
+  { id: 'rsvp', label: 'Анкета гостя', icon: '✍️', hint: 'Вопросы и ответы' },
+  { id: 'outro', label: 'Финал', icon: '✨', hint: 'Прощание и подпись' },
+  { id: 'music', label: 'Музыка', icon: '🎵', hint: 'Трек и громкость' },
+] as const;
 
-type TabId = 'main' | 'blocks' | 'greeting' | 'timing' | 'dressCode' | 'venue' | 'rsvp' | 'outro' | 'music';
+type SectionId = (typeof SECTIONS)[number]['id'];
 
-const TABS: readonly { id: TabId; label: string; icon: string }[] = [
-  { id: 'main', label: 'Основное', icon: '⚙️' },
-  { id: 'blocks', label: 'Секции', icon: '🧩' },
-  { id: 'greeting', label: 'Обращение', icon: '✉️' },
-  { id: 'timing', label: 'Программа', icon: '🕒' },
-  { id: 'dressCode', label: 'Дресс-код', icon: '🎨' },
-  { id: 'venue', label: 'Место', icon: '📍' },
-  { id: 'rsvp', label: 'Анкета', icon: '✍️' },
-  { id: 'outro', label: 'Финал', icon: '✨' },
-  { id: 'music', label: 'Музыка', icon: '🎵' },
+const GUEST_BLOCKS = [
+  { kind: 'envelope', label: 'Конверт', icon: '💌' },
+  { kind: 'greeting', label: 'Обращение', icon: '✉️' },
+  { kind: 'calendar', label: 'Календарь', icon: '📅' },
+  { kind: 'venue', label: 'Место', icon: '📍' },
+  { kind: 'timing', label: 'Программа дня', icon: '🕒' },
+  { kind: 'dressCode', label: 'Дресс-код', icon: '🎨' },
+  { kind: 'rsvp', label: 'Анкета гостя', icon: '✍️' },
+  { kind: 'outro', label: 'Финал', icon: '✨' },
+  { kind: 'countdown', label: 'Таймер', icon: '⏳' },
 ];
 
-const CONTENT_KINDS: readonly TabId[] = ['greeting', 'timing', 'dressCode', 'venue', 'rsvp', 'outro'];
+const ALL_KINDS = ['envelope', 'hero', ...GUEST_BLOCKS.map((b) => b.kind), 'format', 'gifts', 'photoGroup', 'transfer'];
+const BOUND: ReadonlySet<string> = new Set(['greeting', 'timing', 'dressCode', 'venue', 'rsvp', 'outro']);
+const HEADINGS: ReadonlySet<string> = new Set(['greeting', 'timing', 'dressCode', 'venue', 'outro']);
+const DEFAULT_ENABLED: ReadonlySet<string> = new Set(['envelope', 'hero', 'greeting', 'calendar', 'venue', 'timing', 'rsvp', 'outro', 'countdown']);
 
-const PAYLOAD_LABELS: Record<string, string> = {
-  greeting: 'Обращение',
-  timing: 'Программа дня',
-  dressCode: 'Дресс-код',
-  venue: 'Место',
-  outro: 'Финал',
-};
-
-const PAYLOAD_KINDS = Object.keys(PAYLOAD_LABELS);
-
-const TAB_FOR_KIND: Record<string, TabId> = {
-  greeting: 'greeting',
-  timing: 'timing',
-  dressCode: 'dressCode',
-  venue: 'venue',
-  outro: 'outro',
-};
-
-function readText(value: unknown): string {
-  return typeof value === 'string' ? value : '';
+function text(v: unknown): string { return typeof v === 'string' ? v : ''; }
+function strList(v: unknown): string[] { return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; }
+function filled(v: unknown): boolean {
+  if (Array.isArray(v)) return v.length > 0;
+  if (typeof v === 'string') return v.trim().length > 0;
+  if (v && typeof v === 'object') return Object.values(v as Record<string, unknown>).some(filled);
+  return v === true;
 }
 
-function readVolume(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.min(100, Math.max(0, Math.round(value)))
-    : 40;
-}
-
-function readList(value: unknown, limit: number): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string').slice(0, limit)
-    : [];
-}
-
-function filled(value: string): boolean {
-  return value.trim().length > 0;
-}
-
-function filledList(items: string[]): boolean {
-  return items.some((item) => item.trim().length > 0);
-}
-
-function hasPayload(content: ContentShape, kind: string): boolean {
-  switch (kind) {
-    case 'greeting':
-      return filled(content.greeting) || filled(content.greetingSignature);
-    case 'timing':
-      return content.timing.some((row) => filled(row.title) || filled(row.time));
-    case 'dressCode':
-      return (
-        content.dressCode.palette.length > 0 ||
-        filled(content.dressCode.womenText) ||
-        filled(content.dressCode.menText) ||
-        filledList(content.dressCode.womenLooks) ||
-        filledList(content.dressCode.menLooks)
-      );
-    case 'venue':
-      return filled(content.venue.name) || filled(content.venue.address);
-    case 'outro':
-      return filled(content.outro) || filled(content.outroSignature);
-    default:
-      return false;
-  }
-}
-
-function isEnabled(content: ContentShape, kind: string): boolean {
-  return content.blocks.find((block) => block.kind === kind)?.enabled === true;
-}
-
-function withEnabled(content: ContentShape, kinds: string[]): ContentShape {
-  if (kinds.length === 0) return content;
-  return {
-    ...content,
-    blocks: content.blocks.map((block) =>
-      kinds.includes(block.kind) ? { ...block, enabled: true } : block,
-    ),
-  };
-}
-
-const DEFAULT_ENABLED: ReadonlySet<string> = new Set([
-  'envelope', 'hero', 'greeting', 'calendar', 'venue', 'timing', 'rsvp', 'outro', 'countdown',
-]);
-
-/** Достраивает список до канонических 14, сохраняя настройки организатора. */
 function completeBlocks(raw: unknown): BlockRow[] {
-  const stored = Array.isArray(raw)
-    ? raw.filter((b): b is Partial<BlockRow> => Boolean(b) && typeof (b as BlockRow).kind === 'string')
-    : [];
+  const stored = Array.isArray(raw) ? (raw as Partial<BlockRow>[]).filter((b) => b && typeof b.kind === 'string') : [];
   const byKind = new Map<string, Partial<BlockRow>>();
-  for (const block of stored) byKind.set(String(block.kind), block);
-
+  for (const b of stored) byKind.set(String(b.kind), b);
   const out: BlockRow[] = [];
-  DEFAULT_ORDER.forEach((kind, index) => {
-    const saved = byKind.get(kind);
+  ALL_KINDS.forEach((kind, index) => {
+    const s = byKind.get(kind);
     byKind.delete(kind);
-    const order = typeof saved?.order === 'number' && Number.isFinite(saved.order) ? saved.order : index;
     out.push({
       kind,
-      enabled: saved ? saved.enabled === true : DEFAULT_ENABLED.has(kind),
-      order,
-      kicker: typeof saved?.kicker === 'string' ? saved.kicker : '',
-      title: typeof saved?.title === 'string' ? saved.title : '',
+      enabled: s ? s.enabled === true : DEFAULT_ENABLED.has(kind),
+      order: typeof s?.order === 'number' && Number.isFinite(s.order) ? s.order : index,
+      kicker: text(s?.kicker),
+      title: text(s?.title),
     });
   });
-
-  let tail = DEFAULT_ORDER.length;
-  for (const block of byKind.values()) {
-    out.push({
-      kind: String(block.kind),
-      enabled: block.enabled === true,
-      order: typeof block.order === 'number' ? block.order : tail++,
-      kicker: typeof block.kicker === 'string' ? block.kicker : '',
-      title: typeof block.title === 'string' ? block.title : '',
-    });
+  let tail = ALL_KINDS.length;
+  for (const b of byKind.values()) {
+    out.push({ kind: String(b.kind), enabled: b.enabled === true, order: typeof b.order === 'number' ? b.order : tail++, kicker: text(b.kicker), title: text(b.title) });
   }
-
-  return out.sort((a, b) => a.order - b.order).map((block, index) => ({ ...block, order: index }));
+  return out.sort((a, b) => a.order - b.order).map((b, i) => ({ ...b, order: i }));
 }
 
-function shape(source: Record<string, unknown>, legacy?: Record<string, unknown>): ContentShape {
+function shape(source: Record<string, unknown>, legacy: Record<string, unknown>): ContentShape {
   const venue = (source.venue ?? {}) as Record<string, unknown>;
-  const music = (source.music ?? {}) as Record<string, unknown>;
   const dress = (source.dressCode ?? {}) as Record<string, unknown>;
+  const survey = (source.survey ?? {}) as Record<string, unknown>;
+  const music = (source.music ?? {}) as Record<string, unknown>;
   return {
-    ...source,
     blocks: completeBlocks(source.blocks),
-    greeting: readText(source.greeting) || readText(legacy?.description),
-    greetingSignature: readText(source.greetingSignature),
-    venue: {
-      ...venue,
-      name: readText(venue.name),
-      address: readText(venue.address) || readText(legacy?.location),
-    },
-    timing: Array.isArray(source.timing) ? (source.timing as TimingRow[]) : [],
+    greeting: text(source.greeting) || text(legacy.description),
+    greetingSignature: text(source.greetingSignature),
+    venue: { name: text(venue.name), address: text(venue.address) || text(legacy.location) },
+    timing: (Array.isArray(source.timing) ? source.timing : []) as unknown as TimingValue,
     dressCode: {
-      palette: readList(dress.palette, 10),
-      womenText: readText(dress.womenText),
-      menText: readText(dress.menText),
-      womenLooks: readList(dress.womenLooks, 8),
-      menLooks: readList(dress.menLooks, 8),
-    },
-    outro: readText(source.outro),
-    outroSignature: readText(source.outroSignature),
-    survey: {
-      enabled: (source.survey as Record<string, unknown> | undefined)?.enabled === true,
-      questions: Array.isArray((source.survey as Record<string, unknown> | undefined)?.questions)
-        ? ((source.survey as Record<string, unknown>).questions as SurveySettings['questions'])
-        : [],
-    },
+      palette: strList(dress.palette), womenText: text(dress.womenText), menText: text(dress.menText),
+      womenLooks: strList(dress.womenLooks), menLooks: strList(dress.menLooks),
+    } as unknown as DressValue,
+    outro: text(source.outro),
+    outroSignature: text(source.outroSignature),
+    survey: { enabled: survey.enabled === true, questions: Array.isArray(survey.questions) ? survey.questions : [] } as unknown as SurveyValue,
     music: {
-      enabled: music.enabled === true,
-      customUrl: readText(music.customUrl),
-      volume: readVolume(music.volume),
+      enabled: music.enabled === true, customUrl: text(music.customUrl),
+      volume: typeof music.volume === 'number' ? music.volume : 40,
       startAfterUnlock: music.startAfterUnlock !== false,
-    },
+    } as unknown as MusicValue,
   };
 }
 
-function readStoredToken(eventId: string): string {
-  try {
-    const direct = window.localStorage.getItem(`admin_token_${eventId}`);
-    if (direct) return direct;
-    const raw = window.localStorage.getItem('saved_events');
-    const parsed = raw ? JSON.parse(raw) : [];
-    const list = Array.isArray(parsed) ? parsed : [];
-    const found = list.find(
-      (item) => item && item.id === eventId && typeof item.adminToken === 'string',
-    );
-    if (found) return found.adminToken as string;
-  } catch {
-    /* storage unavailable */
-  }
-  return '';
-}
-
-function persistAccess(
-  eventId: string,
-  token: string,
-  event: { title?: unknown; dateTime?: unknown },
-) {
-  try {
-    window.localStorage.setItem(`admin_token_${eventId}`, token);
-    const raw = window.localStorage.getItem('saved_events');
-    const parsed = raw ? JSON.parse(raw) : [];
-    const list = Array.isArray(parsed) ? parsed : [];
-    const entry = {
-      id: eventId,
-      title: readText(event.title),
-      dateTime: readText(event.dateTime),
-      adminToken: token,
-    };
-    const index = list.findIndex((item) => item && item.id === eventId);
-    if (index >= 0) list[index] = { ...list[index], ...entry };
-    else list.push(entry);
-    window.localStorage.setItem('saved_events', JSON.stringify(list));
-  } catch {
-    /* private mode */
-  }
-}
-
-function stripTokenFromUrl() {
-  try {
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has('token')) return;
-    url.searchParams.delete('token');
-    window.history.replaceState({}, '', url.toString());
-  } catch {
-    /* noop */
+function hasBody(c: ContentShape, id: string): boolean {
+  switch (id) {
+    case 'greeting': return Boolean(c.greeting.trim() || c.greetingSignature.trim());
+    case 'venue': return Boolean(c.venue.name.trim() || c.venue.address.trim());
+    case 'timing': return filled(c.timing);
+    case 'dressCode': return filled(c.dressCode);
+    case 'outro': return Boolean(c.outro.trim() || c.outroSignature.trim());
+    case 'music': return (c.music as unknown as { enabled?: boolean }).enabled === true;
+    default: return true;
   }
 }
 
 const CSS = `
-  .zovi-tabrail { scrollbar-width: none; -ms-overflow-style: none; }
-  .zovi-tabrail::-webkit-scrollbar { height: 0; }
-  @keyframes zovi-pane { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  .zovi-pane { animation: zovi-pane .32s cubic-bezier(.22,1,.36,1) both; }
-  @keyframes zovi-note-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-  .zovi-note-in { animation: zovi-note-in .35s cubic-bezier(.22,1,.36,1) both; }
-  .zovi-paper { background: #fdfcfa; color: #1c1917; }
-  .zovi-paper textarea, .zovi-paper input[type="text"], .zovi-paper input[type="time"], .zovi-paper input[type="url"] { color: #1c1917; }
-  @media (prefers-reduced-motion: reduce) { .zovi-pane, .zovi-note-in { animation: none; } }
+  .zovi-scroll { scrollbar-width: thin; scrollbar-color: var(--zovi-thumb) transparent; }
+  .zovi-scroll::-webkit-scrollbar { width: 10px; height: 8px; }
+  .zovi-scroll::-webkit-scrollbar-track { background: transparent; }
+  .zovi-scroll::-webkit-scrollbar-thumb { background: var(--zovi-thumb); border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+  .zovi-scroll::-webkit-scrollbar-thumb:hover { background: var(--zovi-thumb-hover); background-clip: content-box; }
+  .zovi-acc { display: grid; transition: grid-template-rows .34s cubic-bezier(.16,1,.3,1); }
+  .zovi-acc > div { overflow: hidden; }
+  @keyframes zovi-sec-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .zovi-sec-in { animation: zovi-sec-in .45s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes zovi-flash { 0%{opacity:0;transform:translateY(-6px)} 15%{opacity:1;transform:none} 85%{opacity:1} 100%{opacity:0} }
+  .zovi-flash { animation: zovi-flash 2.2s ease both; }
+  @media (prefers-reduced-motion: reduce) {
+    .zovi-sec-in, .zovi-flash { animation: none; }
+    .zovi-acc { transition: none; }
+  }
 `;
 
-export default function ContentEditorPage() {
-  const params = useParams();
-  const raw = params?.eventId;
-  const eventId = Array.isArray(raw) ? raw[0] : (raw ?? '');
+function Switch({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label}
+      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition active:scale-95 ${on ? 'bg-stone-900' : 'bg-stone-300'}`}>
+      <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+    </button>
+  );
+}
 
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'needToken'>('loading');
+function Field({ label, hint, value, onChange, placeholder, multiline }: {
+  label: string; hint?: string; value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean;
+}) {
+  return (
+    <div>
+      <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-stone-500">{label}</label>
+      {multiline ? (
+        <textarea rows={4} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)}
+          className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-[14px] leading-relaxed text-stone-900 placeholder:text-stone-300 focus:border-stone-400 focus:outline-none" />
+      ) : (
+        <input type="text" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)}
+          className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-[14px] text-stone-900 placeholder:text-stone-300 focus:border-stone-400 focus:outline-none" />
+      )}
+      {hint ? <p className="mt-1 text-[11px] text-stone-500">{hint}</p> : null}
+    </div>
+  );
+}
+
+export default function ContentEditor() {
+  const params = useParams();
+  const eventId = String(params?.eventId ?? '');
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [token, setToken] = useState('');
-  const [tokenInput, setTokenInput] = useState('');
-  const [checking, setChecking] = useState(false);
-  const [title, setTitle] = useState('');
-  const [templateId, setTemplateId] = useState('mint');
-  const [inviteToken, setInviteToken] = useState('');
+  const [flash, setFlash] = useState(false);
+  const [title, setTitle] = useState('Приглашение');
+  const [paletteId, setPaletteId] = useState('mint');
   const [content, setContent] = useState<ContentShape | null>(null);
   const [baseline, setBaseline] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [justEnabled, setJustEnabled] = useState<string[]>([]);
-  const [tab, setTab] = useState<TabId>('blocks');
+  const [open, setOpen] = useState<SectionId | null>('main');
+  const [active, setActive] = useState<SectionId>('main');
+  const [progress, setProgress] = useState(0);
+  const [showTop, setShowTop] = useState(false);
+  const [openHeading, setOpenHeading] = useState<string | null>(null);
 
-  const loadWith = useCallback(
-    async (candidate: string, persist: boolean) => {
-      const res = await fetch(`${API}/events/${eventId}`, {
-        headers: { 'x-admin-token': candidate },
-        cache: 'no-store',
-      });
-      if (res.status === 403) throw new Error('Ключ не подходит к этому событию');
-      if (!res.ok) throw new Error(`Ошибка ${res.status}`);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const frame = useRef<number | null>(null);
+  const flashTimer = useRef<number | null>(null);
+  const scrollTimer = useRef<number | null>(null);
 
-      const data = await res.json();
-      const shaped = shape(data.event.content ?? {}, data.event);
-      if (persist) persistAccess(eventId, candidate, data.event);
-      stripTokenFromUrl();
+  const token = typeof window !== 'undefined' ? localStorage.getItem(`admin_token_${eventId}`) : null;
+  const palette = resolvePalette(paletteId);
+  const accent = palette.scroll[2];
+  const onAccent = palette.dark ? '#141414' : '#ffffff';
 
-      setToken(candidate);
-      setTitle(readText(data.event.title));
-      setTemplateId(readText(data.event.templateId) || 'mint');
-      setInviteToken(readText(data.invites?.[0]?.inviteToken));
-      setContent(shaped);
-      setBaseline(JSON.stringify(shaped));
-      setError('');
-      setStatus('ready');
-    },
-    [eventId],
-  );
+  const refreshEvent = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/events/${eventId}`, { headers: { 'X-Admin-Token': token }, cache: 'no-store' });
+      if (!res.ok) return;
+      const json = await res.json();
+      setTitle(json.event?.title ?? 'Приглашение');
+      setPaletteId(json.event?.templateId ?? 'mint');
+    } catch { /* прежние значения */ }
+  }, [eventId, token]);
 
   useEffect(() => {
-    if (!eventId) return;
-
-    if (!API) {
-      setError('NEXT_PUBLIC_API_URL не задан. Проверь apps/web/.env.local и перезапусти web.');
-      setStatus('error');
-      return;
-    }
-
-    let cancelled = false;
-
-    const boot = async () => {
-      let fromUrl = '';
+    let alive = true;
+    const load = async () => {
+      if (!token) { setError('Нет ключа доступа. Откройте наполнение по ссылке с ключом.'); setLoading(false); return; }
       try {
-        fromUrl = new URLSearchParams(window.location.search).get('token')?.trim() || '';
-      } catch {
-        fromUrl = '';
-      }
-
-      const candidate = fromUrl || readStoredToken(eventId);
-      if (!candidate) {
-        setStatus('needToken');
-        return;
-      }
-
-      try {
-        await loadWith(candidate, true);
-      } catch (bootError) {
-        if (cancelled) return;
-        setError(bootError instanceof Error ? bootError.message : 'Не удалось загрузить');
-        setStatus('needToken');
-      }
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/events/${eventId}`, { headers: { 'X-Admin-Token': token }, cache: 'no-store' });
+        if (!res.ok) throw new Error(String(res.status));
+        const json = await res.json();
+        if (!alive) return;
+        const shaped = shape((json.event?.content ?? {}) as Record<string, unknown>, json.event ?? {});
+        setTitle(json.event?.title ?? 'Приглашение');
+        setPaletteId(json.event?.templateId ?? 'mint');
+        setContent(shaped);
+        setBaseline(JSON.stringify(shaped));
+      } catch { if (alive) setError('Не удалось загрузить наполнение. Проверьте связь.'); }
+      finally { if (alive) setLoading(false); }
     };
+    void load();
+    return () => { alive = false; };
+  }, [eventId, token]);
 
-    boot();
-    return () => {
-      cancelled = true;
-    };
-  }, [eventId, loadWith]);
-
-  const submitToken = async () => {
-    const candidate = tokenInput.trim();
-    if (!candidate || checking) return;
-    setChecking(true);
-    setError('');
-    try {
-      await loadWith(candidate, true);
-      setTokenInput('');
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Не удалось открыть');
-      setStatus('needToken');
-    } finally {
-      setChecking(false);
-    }
-  };
+  const dirty = content !== null && JSON.stringify(content) !== baseline;
 
   const patch = useCallback((changes: Partial<ContentShape>) => {
     setContent((current) => {
       if (!current) return current;
-      const next = { ...current, ...changes };
-      const gained = PAYLOAD_KINDS.filter(
-        (kind) => !hasPayload(current, kind) && hasPayload(next, kind) && !isEnabled(next, kind),
-      );
-      if (gained.length > 0) setJustEnabled(gained);
-      return withEnabled(next, gained);
+      const next: ContentShape = { ...current, ...changes };
+      const gained = ['greeting', 'timing', 'dressCode', 'venue', 'outro'].filter((id) => !hasBody(current, id) && hasBody(next, id));
+      if (gained.length > 0) next.blocks = next.blocks.map((b) => (gained.includes(b.kind) && !b.enabled ? { ...b, enabled: true } : b));
+      return next;
     });
-    setSaved(false);
   }, []);
 
   const setBlock = useCallback((kind: string, enabled: boolean) => {
-    setContent((current) => {
-      if (!current) return current;
-      return {
-        ...current,
-        blocks: current.blocks.map((block) =>
-          block.kind === kind ? { ...block, enabled } : block,
-        ),
-      };
-    });
-    setJustEnabled((list) => list.filter((item) => item !== kind));
-    setSaved(false);
+    setContent((c) => (c ? { ...c, blocks: c.blocks.map((b) => (b.kind === kind ? { ...b, enabled } : b)) } : c));
   }, []);
 
+  const setHeading = useCallback((kind: string, changes: Partial<BlockRow>) => {
+    setContent((c) => (c ? { ...c, blocks: c.blocks.map((b) => (b.kind === kind ? { ...b, ...changes } : b)) } : c));
+  }, []);
+
+  const move = useCallback((kind: string, dir: -1 | 1) => {
+    setContent((c) => {
+      if (!c) return c;
+      const visible = GUEST_BLOCKS.map((g) => c.blocks.find((b) => b.kind === g.kind)).filter((b): b is BlockRow => Boolean(b));
+      const index = visible.findIndex((b) => b.kind === kind);
+      const target = index + dir;
+      if (index < 0 || target < 0 || target >= visible.length) return c;
+      const next = [...visible];
+      const swap = next[target]; next[target] = next[index]; next[index] = swap;
+      const orderOf = new Map(next.map((b, i) => [b.kind, i]));
+      return {
+        ...c,
+        blocks: c.blocks.map((b) => (orderOf.has(b.kind) ? { ...b, order: orderOf.get(b.kind) as number } : b))
+          .sort((a, b) => a.order - b.order).map((b, i) => ({ ...b, order: i })),
+      };
+    });
+  }, []);
+
+  const isEnabled = useCallback((kind: string) => content?.blocks.find((b) => b.kind === kind)?.enabled === true, [content]);
+
   const save = useCallback(async () => {
-    if (!content || saving) return;
-    setSaving(true);
-    setError('');
+    if (!content || !token || saving) return;
+    setSaving(true); setError('');
     try {
-      const res = await fetch(`${API}/events/${eventId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-admin-token': token },
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/events/${eventId}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token },
         body: JSON.stringify({ content }),
       });
-      if (!res.ok) throw new Error(`Сохранение не удалось: ${res.status}`);
-      const data = await res.json();
-      const shaped = shape(data.event.content ?? {}, data.event);
-      setContent(shaped);
-      setBaseline(JSON.stringify(shaped));
-      setSaved(true);
-      setJustEnabled([]);
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Ошибка сохранения');
-    } finally {
-      setSaving(false);
-    }
-  }, [content, saving, eventId, token]);
+      if (!res.ok) throw new Error(String(res.status));
+      setBaseline(JSON.stringify(content));
+      setFlash(true);
+      if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);
+      flashTimer.current = window.setTimeout(() => setFlash(false), 2200);
+    } catch { setError('Не удалось сохранить наполнение. Проверьте связь.'); }
+    finally { setSaving(false); }
+  }, [content, token, saving, eventId]);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
-        event.preventDefault();
-        void save();
-      }
-    };
+    const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void save(); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [save]);
 
-  const palette = resolvePalette(templateId);
-  const dark = palette.dark;
-  const tokens = palette.tokens;
-  const surface = `${tokens.card} border`;
-  const btnPrimary = `${tokens.accent} rounded-full`;
-  const btnGhost = dark
-    ? 'bg-white/10 hover:bg-white/20 border-white/15 rounded-full'
-    : 'bg-white/70 hover:bg-white border-black/5 rounded-full';
-  const field = dark
-    ? 'bg-white/10 border-white/20 text-white placeholder:text-white/40'
-    : 'bg-white/80 border-black/10 text-stone-900 placeholder:text-stone-400';
-  const muted = tokens.muted;
+  useEffect(() => {
+    const onLeave = (e: BeforeUnloadEvent) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [dirty]);
+
+  useEffect(() => {
+    const measure = () => {
+      frame.current = null;
+      const line = window.scrollY + (headerRef.current?.offsetHeight ?? 112) + 24;
+      let current: SectionId = 'main';
+      for (const s of SECTIONS) {
+        const node = sectionRefs.current[s.id];
+        if (node && node.getBoundingClientRect().top + window.scrollY <= line) current = s.id;
+      }
+      setActive(current);
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+      setShowTop(window.scrollY > 500);
+    };
+    const onScroll = () => { if (frame.current === null) frame.current = window.requestAnimationFrame(measure); };
+    measure();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (frame.current !== null) window.cancelAnimationFrame(frame.current);
+    };
+  }, [loading, open]);
+
+  useEffect(() => { chipRefs.current[active]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }, [active]);
+
+  useEffect(() => () => {
+    if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);
+    if (scrollTimer.current !== null) window.clearTimeout(scrollTimer.current);
+  }, []);
+
+  const reveal = useCallback((id: SectionId) => {
+    setOpen(id);
+    if (scrollTimer.current !== null) window.clearTimeout(scrollTimer.current);
+    scrollTimer.current = window.setTimeout(() => {
+      const node = sectionRefs.current[id];
+      if (!node) return;
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({
+        top: node.getBoundingClientRect().top + window.scrollY - ((headerRef.current?.offsetHeight ?? 112) + 16),
+        behavior: reduce ? 'auto' : 'smooth',
+      });
+    }, 220);
+  }, []);
+
+  const vars = { '--zovi-thumb': `${accent}66`, '--zovi-thumb-hover': accent } as CSSProperties;
 
   const shell = (child: ReactNode) => (
-    <main className={`relative min-h-[100dvh] font-sans transition-colors duration-500 ${tokens.page}`}>
-      <style dangerouslySetInnerHTML={{ __html: palette.css + CSS }} />
-      <div
-        className="pointer-events-none fixed inset-0 z-0"
-        style={{ backgroundImage: palette.glowImage }}
-        aria-hidden="true"
-      />
+    <main className={`zovi-scroll relative min-h-screen font-sans ${palette.tokens.page}`} style={vars}>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <div className="pointer-events-none fixed inset-0 z-0" style={{ backgroundImage: palette.glowImage }} aria-hidden="true" />
       <div className="relative z-10">{child}</div>
     </main>
   );
 
-  const dirty = content !== null && JSON.stringify(content) !== baseline;
-
-  const reset = () => {
-    if (!baseline) return;
-    setContent(JSON.parse(baseline) as ContentShape);
-    setSaved(false);
-    setJustEnabled([]);
-    setError('');
-  };
-
-  if (status === 'loading') {
+  if (loading) return shell(<div className="flex min-h-[70vh] items-center justify-center text-sm opacity-70">Загружаем наполнение…</div>);
+  if (!content) {
     return shell(
-      <div className="min-h-[100dvh] flex items-center justify-center">
-        <p className={`text-sm font-medium ${muted}`}>Загружаем наполнение…</p>
-      </div>,
-    );
-  }
-
-  if (status === 'needToken') {
-    return shell(
-      <div className="min-h-[100dvh] flex items-center justify-center p-6">
-        <div className={`zovi-pane w-full max-w-md rounded-3xl p-7 shadow-xl ${surface}`}>
-          <div className="flex items-center gap-3">
-            <span className="text-2xl">🔑</span>
-            <h1 className="text-xl font-bold">Нужен ключ организатора</h1>
-          </div>
-          <p className={`mt-3 text-sm leading-relaxed ${muted}`}>
-            Ключ хранится только в том браузере, где создавалось событие. Вставьте ключ один
-            раз, и он сохранится здесь.
-          </p>
-
-          <label htmlFor="admin-key" className="mt-5 block text-xs font-semibold">
-            Ключ события
-          </label>
-          <input
-            id="admin-key"
-            type="text"
-            autoComplete="off"
-            spellCheck={false}
-            value={tokenInput}
-            onChange={(event) => setTokenInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') void submitToken();
-            }}
-            placeholder="например: 9f1c2a7e-0000-4000-8000-abcdef123456"
-            className={`mt-2 w-full rounded-2xl border px-3.5 py-3 font-mono text-[13px] focus:outline-none ${field}`}
-          />
-
-          {error ? (
-            <p className="mt-3 rounded-2xl bg-rose-500/15 border border-rose-400/40 px-4 py-2.5 text-xs font-medium text-rose-500">
-              {error}
-            </p>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={submitToken}
-            disabled={checking || tokenInput.trim().length === 0}
-            className={`mt-4 w-full py-3 text-sm font-bold shadow-lg disabled:opacity-35 active:scale-[0.99] transition ${btnPrimary}`}
-          >
-            {checking ? 'Проверяем…' : 'Открыть наполнение'}
-          </button>
-
-          <a href="/admin" className={`mt-5 block text-center text-sm font-semibold ${muted}`}>
-            К списку событий
-          </a>
+      <div className="flex min-h-[70vh] items-center justify-center p-6">
+        <div className="rounded-3xl bg-white p-7 text-center shadow-xl">
+          <p className="text-lg font-bold text-stone-900">{error || 'Наполнение недоступно'}</p>
+          <a href={`/admin/${eventId}`} className="mt-5 inline-block rounded-full bg-stone-900 px-5 py-2.5 text-sm font-bold text-white">К событию</a>
         </div>
       </div>,
     );
   }
 
-  if (status === 'error' || !content) {
-    return shell(
-      <div className="min-h-[100dvh] flex items-center justify-center p-6">
-        <div className={`max-w-sm rounded-3xl p-7 text-center shadow-xl ${surface}`}>
-          <h1 className="text-xl font-bold mb-2">Не удалось открыть</h1>
-          <p className={`text-sm ${muted}`}>{error}</p>
-          <a href="/admin" className={`mt-6 inline-block px-5 py-2.5 text-sm font-bold ${btnPrimary}`}>
-            К списку событий
-          </a>
-        </div>
-      </div>,
-    );
-  }
-
-  const hidden = PAYLOAD_KINDS.filter(
-    (kind) => hasPayload(content, kind) && !isEnabled(content, kind),
-  );
-
-  const dotFor = (id: TabId): string => {
-    if (id === 'main') return 'bg-current opacity-50';
-    if (id === 'blocks') return 'bg-current opacity-50';
-    if (id === 'music') return content.music.enabled ? 'bg-emerald-400' : 'bg-current opacity-30';
-    if (id === 'rsvp') return isEnabled(content, 'rsvp') ? 'bg-emerald-400' : 'bg-current opacity-30';
-    if (!hasPayload(content, id)) return 'bg-current opacity-30';
-    return isEnabled(content, id) ? 'bg-emerald-400' : 'bg-amber-400';
-  };
-
-  const stateBar = (kind: string) => {
-    const on = isEnabled(content, kind);
-    const fresh = justEnabled.includes(kind);
+  const headingFields = (kind: string): ReactNode => {
+    if (!HEADINGS.has(kind)) return null;
+    const row = content.blocks.find((b) => b.kind === kind);
+    const isOpen = openHeading === kind;
+    const custom = Boolean(row?.kicker.trim() || row?.title.trim());
     return (
-      <div className={`flex items-center justify-between gap-3 mb-4 pb-3 border-b ${dark ? 'border-white/15' : 'border-black/5'}`}>
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
-            on ? 'bg-emerald-500/20 text-emerald-500' : 'bg-amber-500/20 text-amber-600'
-          }`}
-        >
-          <span className={`w-1.5 h-1.5 rounded-full ${on ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-          {on ? (fresh ? 'включена только что' : 'секция включена') : 'гость не увидит'}
-        </span>
-        <button
-          type="button"
-          onClick={() => setBlock(kind, !on)}
-          className={`shrink-0 px-3.5 py-1.5 text-[11px] font-bold border transition active:scale-95 ${
-            on ? btnGhost : btnPrimary
-          }`}
-        >
-          {on ? 'Выключить' : 'Включить'}
+      <div className="mt-4 rounded-2xl border border-stone-200 bg-stone-50 p-3">
+        <button type="button" onClick={() => setOpenHeading(isOpen ? null : kind)} aria-expanded={isOpen}
+          className="flex w-full items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-stone-500">
+          <span>Свой заголовок {custom ? <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] text-emerald-700">задан</span> : null}</span>
+          <span className={`transition-transform ${isOpen ? 'rotate-180' : ''}`}>▾</span>
         </button>
+        {isOpen ? (
+          <div className="mt-3 flex flex-col gap-3">
+            <Field label="Надзаголовок" value={row?.kicker ?? ''} placeholder="Например: Сохраните дату"
+              onChange={(kicker) => setHeading(kind, { kicker })} />
+            <Field label="Заголовок" value={row?.title ?? ''} placeholder="Пусто — возьмётся стандартный"
+              onChange={(t) => setHeading(kind, { title: t })} />
+            {custom ? (
+              <button type="button" onClick={() => setHeading(kind, { kicker: '', title: '' })}
+                className="self-start rounded-full border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-bold text-stone-700 transition hover:bg-stone-50 active:scale-95">
+                Вернуть стандартный
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     );
   };
 
-  const contentFor = (kind: string): ReactNode => {
-    switch (kind) {
+  const body = (id: SectionId): ReactNode => {
+    switch (id) {
+      case 'main': return <MainEditor eventId={eventId} onSaved={refreshEvent} />;
+      case 'order':
+        return (
+          <div className="flex flex-col gap-2">
+            {GUEST_BLOCKS.map((guest, index) => {
+              const on = isEnabled(guest.kind);
+              return (
+                <div key={guest.kind} className={`flex items-center gap-2 rounded-xl border px-3 py-2 transition ${on ? 'border-stone-200 bg-white' : 'border-stone-200 bg-stone-50 opacity-60'}`}>
+                  <span className="w-4 shrink-0 text-[10px] font-bold text-stone-400">{index + 1}</span>
+                  <span className="shrink-0 text-base" aria-hidden="true">{guest.icon}</span>
+                  <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-stone-800">{guest.label}</span>
+                  <button type="button" aria-label="Выше" disabled={index === 0} onClick={() => { playClick(); move(guest.kind, -1); }}
+                    className="h-7 w-7 shrink-0 rounded-lg border border-stone-200 bg-white text-stone-600 transition hover:bg-stone-50 active:scale-95 disabled:opacity-25">↑</button>
+                  <button type="button" aria-label="Ниже" disabled={index === GUEST_BLOCKS.length - 1} onClick={() => { playClick(); move(guest.kind, 1); }}
+                    className="h-7 w-7 shrink-0 rounded-lg border border-stone-200 bg-white text-stone-600 transition hover:bg-stone-50 active:scale-95 disabled:opacity-25">↓</button>
+                  <Switch on={on} label={guest.label} onClick={() => { playClick(); setBlock(guest.kind, !on); }} />
+                </div>
+              );
+            })}
+            <p className="mt-1 text-[11px] text-stone-500">Обложка ссылки настраивается в «Основном». Порядок здесь — тот же, что у гостя.</p>
+          </div>
+        );
       case 'greeting':
         return (
-          <>
-            <h3 className="text-base font-bold text-stone-900">Обращение</h3>
-            <p className="text-xs text-stone-500 mt-0.5 mb-3">
-              Текст под заголовком «Дорогие гости!»
-            </p>
-            <textarea
-              value={content.greeting}
-              rows={6}
-              placeholder="Будем рады видеть вас на нашем празднике"
-              onChange={(event) => patch({ greeting: event.target.value })}
-              className="w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-3 text-sm focus:outline-none focus:border-stone-400"
-            />
-            <input
-              type="text"
-              value={content.greetingSignature}
-              placeholder="Подпись, например: Анна и Пётр"
-              onChange={(event) => patch({ greetingSignature: event.target.value })}
-              className="mt-3 w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-stone-400"
-            />
-          </>
+          <div className="flex flex-col gap-4">
+            <Field label="Текст сообщения" hint="До 240 знаков — по центру письма, длиннее — по левому краю" value={content.greeting} multiline
+              placeholder="Дорогие гости! Будем счастливы разделить с вами этот день…" onChange={(greeting) => patch({ greeting })} />
+            <Field label="Подпись" hint="Пишется рукописным шрифтом справа" value={content.greetingSignature}
+              placeholder="Виктория и Владимир" onChange={(greetingSignature) => patch({ greetingSignature })} />
+          </div>
         );
-
-      case 'timing':
-        return <TimingEditor items={content.timing} onChange={(items) => patch({ timing: items })} />;
-
-      case 'dressCode':
-        return (
-          <DressCodeEditor value={content.dressCode} onChange={(dressCode) => patch({ dressCode })} />
-        );
-
+      case 'timing': return <TimingEditor items={content.timing} onChange={(v) => patch({ timing: v })} />;
+      case 'dressCode': return <DressCodeEditor value={content.dressCode} onChange={(v) => patch({ dressCode: v })} />;
       case 'venue':
         return (
-          <>
-            <h3 className="text-base font-bold text-stone-900">Место</h3>
-            <p className="text-xs text-stone-500 mt-0.5 mb-3">
-              Название показывается заголовком, адрес уходит в кнопку карты и на открытку
-            </p>
-            <input
-              type="text"
-              value={content.venue.name}
-              placeholder="Название площадки"
-              onChange={(event) => patch({ venue: { ...content.venue, name: event.target.value } })}
-              className="w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-stone-400"
-            />
-            <input
-              type="text"
-              value={content.venue.address}
-              placeholder="Адрес для карты"
-              onChange={(event) => patch({ venue: { ...content.venue, address: event.target.value } })}
-              className="mt-3 w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-stone-400"
-            />
-          </>
-        );
-
-      case 'rsvp':
-        return (
-          <div>
-            <label className="flex items-center justify-between gap-3 mb-4">
-              <span className="text-[12px] font-bold text-stone-900">Показывать вопросы гостю</span>
-              <input
-                type="checkbox"
-                checked={content.survey.enabled}
-                onChange={(event) => patch({ survey: { ...content.survey, enabled: event.target.checked } })}
-                className="h-4 w-4 accent-stone-900"
-              />
-            </label>
-            <SurveyEditor value={content.survey} onChange={(survey) => patch({ survey })} />
-            <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
-              Ответы появятся на панели события в блоке «Ответы на анкету».
-            </p>
+          <div className="flex flex-col gap-4">
+            <Field label="Название площадки" value={content.venue.name} placeholder="Эко-отель RRodnik · Green Hall"
+              onChange={(name) => patch({ venue: { ...content.venue, name } })} />
+            <Field label="Адрес" hint="По нему открываются Яндекс Карты, Google Maps и 2ГИС" value={content.venue.address}
+              placeholder="Самарская область, Клявлинский район, Новые Сосны, зд. 9"
+              onChange={(address) => patch({ venue: { ...content.venue, address } })} />
           </div>
         );
-
+      case 'rsvp': return <SurveyEditor value={content.survey} onChange={(survey) => patch({ survey })} />;
       case 'outro':
         return (
-          <>
-            <h3 className="text-base font-bold text-stone-900">Финал</h3>
-            <p className="text-xs text-stone-500 mt-0.5 mb-3">
-              Текст под заголовком «Ждём вас!»
-            </p>
-            <textarea
-              value={content.outro}
-              rows={4}
-              placeholder="Обнимаем и очень ждём"
-              onChange={(event) => patch({ outro: event.target.value })}
-              className="w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-3 text-sm focus:outline-none focus:border-stone-400"
-            />
-            <input
-              type="text"
-              value={content.outroSignature}
-              placeholder="Подпись"
-              onChange={(event) => patch({ outroSignature: event.target.value })}
-              className="mt-3 w-full rounded-2xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-stone-400"
-            />
-          </>
+          <div className="flex flex-col gap-4">
+            <Field label="Прощальный текст" value={content.outro} multiline placeholder="Обнимаем и очень ждём…" onChange={(outro) => patch({ outro })} />
+            <Field label="Подпись" value={content.outroSignature} placeholder="Виктория и Владимир" onChange={(outroSignature) => patch({ outroSignature })} />
+          </div>
         );
-
-      default:
-        return null;
+      case 'music': return <MusicEditor value={content.music} onChange={(music) => patch({ music })} />;
+      default: return null;
     }
-  };
-
-  const pane = () => {
-    if (tab === 'blocks') {
-      return (
-        <BlocksEditor
-          blocks={content.blocks}
-          cardHref={`/admin/${eventId}`}
-          onChange={(blocks) => patch({ blocks })}
-          renderContent={(kind) => (CONTENT_KINDS.includes(kind as TabId) ? contentFor(kind) : null)}
-        />
-      );
-    }
-    if (tab === 'main') {
-      return <MainEditor eventId={eventId} onSaved={() => window.location.reload()} />;
-    }
-    if (tab === 'rsvp') {
-      const on = isEnabled(content, 'rsvp');
-      return (
-        <>
-          {stateBar('rsvp')}
-          <h3 className="text-base font-bold text-stone-900">Анкета гостя</h3>
-          <p className="text-xs text-stone-500 mt-0.5 mb-4">
-            Гость отмечает присутствие. Ответ видит только организатор.
-          </p>
-
-          <div className="rounded-2xl border border-stone-200 bg-white p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
-              Что увидит гость
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <span className="rounded-full bg-emerald-100 px-3 py-1.5 text-[11px] font-bold text-emerald-700">✅ Приду</span>
-              <span className="rounded-full bg-amber-100 px-3 py-1.5 text-[11px] font-bold text-amber-700">🤔 Не уверен</span>
-              <span className="rounded-full bg-rose-100 px-3 py-1.5 text-[11px] font-bold text-rose-700">❌ Не приду</span>
-            </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
-              Имена гостей не спрашиваются: ссылка персональная, ответ привязан к ней.
-              Список других гостей показывается только если включён показ в настройках события.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setBlock('rsvp', !on)}
-            className={
-              'mt-4 w-full rounded-full px-4 py-3 text-sm font-bold transition active:scale-95 ' +
-              (on
-                ? 'border border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
-                : 'bg-stone-900 text-white shadow-lg hover:brightness-110')
-            }
-          >
-            {on ? 'Выключить анкету у гостя' : 'Включить анкету у гостя'}
-          </button>
-
-          {inviteToken ? (
-            <a
-              href={'/i/' + inviteToken + '#rsvp'}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 block rounded-full border border-stone-200 bg-white px-4 py-2.5 text-center text-[11px] font-bold text-stone-700 hover:bg-stone-50 active:scale-95 transition"
-            >
-              Открыть анкету в превью ↗
-            </a>
-          ) : null}
-
-          <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
-            Ответы сразу попадают в счётчики «Придут / Не уверены / Не придут» на панели события.
-          </p>
-        </>
-      );
-    }
-    if (tab === 'rsvp') {
-      return (
-        <>
-          {stateBar('rsvp')}
-          <div className="rounded-2xl border border-stone-200 bg-white p-4">
-            <label className="flex items-center justify-between gap-3 mb-4">
-              <span className="text-[12px] font-bold text-stone-900">Показывать вопросы гостю</span>
-              <input
-                type="checkbox"
-                checked={content.survey.enabled}
-                onChange={(event) => patch({ survey: { ...content.survey, enabled: event.target.checked } })}
-                className="h-4 w-4 accent-stone-900"
-              />
-            </label>
-            <SurveyEditor value={content.survey} onChange={(survey) => patch({ survey })} />
-          </div>
-          <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
-            Ответы появятся на панели события в блоке «Ответы на анкету».
-          </p>
-        </>
-      );
-    }
-    if (tab === 'music') {
-      return <MusicEditor value={content.music} onChange={(music) => patch({ music })} />;
-    }
-    return (
-      <>
-        {stateBar(tab)}
-        {contentFor(tab)}
-      </>
-    );
   };
 
   return shell(
-    <div className="pb-28">
-      <div className={`sticky top-0 z-20 backdrop-blur-xl border-b ${dark ? 'bg-black/40 border-white/10' : 'bg-white/60 border-black/5'}`}>
-        <div className="mx-auto max-w-2xl px-4 h-14 flex items-center gap-3">
-          <a href={`/admin/${eventId}`} className={`shrink-0 px-3 py-1.5 text-xs font-bold border ${btnGhost}`}>
-            ← Событие
-          </a>
-          <p className="flex-1 min-w-0 truncate text-sm font-bold">{title}</p>
-          <span className={`shrink-0 hidden sm:inline rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider border ${surface}`}>
-            {palette.label}
-          </span>
-          {inviteToken ? (
-            <a
-              href={`/i/${inviteToken}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`shrink-0 px-3 py-1.5 text-xs font-bold border ${btnGhost}`}
-            >
-              Превью
-            </a>
-          ) : null}
+    <>
+      <header ref={headerRef} className="sticky top-0 z-40 border-b border-black/5 bg-white/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2.5">
+          <a href={`/admin/${eventId}`} onClick={() => playClick()}
+            className="shrink-0 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-bold text-stone-700 transition hover:bg-stone-50 active:scale-95">← Событие</a>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-bold text-stone-900">{title}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">Наполнение приглашения</p>
+          </div>
+          <span className={`hidden shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold sm:inline ${dirty ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>{dirty ? 'не сохранено' : 'сохранено'}</span>
+          <button type="button" onClick={() => { playClick(); void save(); }} disabled={!dirty || saving}
+            className="shrink-0 rounded-full px-4 py-2 text-[12px] font-bold shadow-lg transition hover:brightness-110 active:scale-95 disabled:opacity-40"
+            style={{ backgroundColor: accent, color: onAccent }}>{saving ? 'Сохраняем…' : 'Сохранить'}</button>
         </div>
-
-        <div className="zovi-tabrail mx-auto max-w-2xl px-4 pb-3 flex gap-2 overflow-x-auto">
-          {TABS.map((item) => {
-            const active = tab === item.id;
+        <nav className="zovi-scroll mx-auto flex max-w-3xl gap-1.5 overflow-x-auto px-4 pb-2">
+          {SECTIONS.map((s) => {
+            const on = active === s.id;
+            const dot = BOUND.has(s.id) ? isEnabled(s.id) && hasBody(content, s.id) : hasBody(content, s.id);
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                aria-current={active ? 'page' : undefined}
-                className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold border transition active:scale-95 ${
-                  active ? `${btnPrimary} border-transparent shadow-lg` : btnGhost
-                }`}
-              >
-                <span aria-hidden="true">{item.icon}</span>
-                {item.label}
-                <span className={`w-1.5 h-1.5 rounded-full ${dotFor(item.id)}`} aria-hidden="true" />
+              <button key={s.id} ref={(n) => { chipRefs.current[s.id] = n; }} type="button" onClick={() => { playClick(); reveal(s.id); }}
+                aria-current={on ? 'true' : undefined}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition active:scale-95 ${on ? 'shadow' : 'border border-stone-200 bg-white text-stone-600 hover:bg-stone-50'}`}
+                style={on ? { backgroundColor: accent, color: onAccent } : undefined}>
+                <span aria-hidden="true">{s.icon}</span>{s.label}
+                <span className={`h-1.5 w-1.5 rounded-full ${dot ? 'bg-emerald-400' : on ? 'bg-white/50' : 'bg-stone-300'}`} />
               </button>
             );
           })}
+        </nav>
+        <div className="h-0.5 w-full bg-stone-200/70">
+          <div className="h-full transition-[width] duration-150" style={{ width: `${progress * 100}%`, backgroundColor: accent }} />
         </div>
-      </div>
-
-      <div className="mx-auto max-w-2xl px-4 pt-6 flex flex-col gap-5">
-        {hidden.length > 0 ? (
-          <div className="zovi-note-in rounded-3xl border border-amber-400/45 bg-amber-400/15 p-5 shadow-sm">
-            <div className="flex items-start gap-3">
-              <span className="text-xl shrink-0">👁</span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-amber-600">
-                  Наполнение есть, но секции выключены
-                </p>
-                <p className={`mt-1 text-xs ${muted}`}>
-                  {hidden.map((kind) => PAYLOAD_LABELS[kind]).join(', ')} — гость их не увидит
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {hidden.map((kind) => (
-                    <button
-                      key={kind}
-                      type="button"
-                      onClick={() => {
-                        setBlock(kind, true);
-                        setTab(TAB_FOR_KIND[kind] ?? 'blocks');
-                      }}
-                      className={`px-3 py-1.5 text-[11px] font-bold border active:scale-95 transition ${btnGhost}`}
-                    >
-                      Включить «{PAYLOAD_LABELS[kind]}»
-                    </button>
-                  ))}
-                  {hidden.length > 1 ? (
-                    <button
-                      type="button"
-                      onClick={() => hidden.forEach((kind) => setBlock(kind, true))}
-                      className={`px-3.5 py-1.5 text-[11px] font-bold shadow active:scale-95 transition ${btnPrimary}`}
-                    >
-                      Включить все
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </div>
+        {flash ? (
+          <div className="zovi-flash pointer-events-none absolute inset-x-0 -bottom-9 flex justify-center">
+            <span className="rounded-full bg-emerald-600 px-4 py-1.5 text-[11px] font-bold text-white shadow-lg">✓ Наполнение сохранено</span>
           </div>
         ) : null}
+      </header>
 
-        <section key={tab} className={`zovi-pane zovi-paper rounded-3xl p-5 shadow-xl border ${dark ? 'border-white/15' : 'border-black/5'}`}>
-          {pane()}
-        </section>
+      <div className="mx-auto max-w-3xl px-4 pb-24 pt-6">
+        {error ? <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-700">{error}</p> : null}
 
-        {error ? (
-          <p className="rounded-2xl bg-rose-500/15 border border-rose-400/40 px-4 py-3 text-sm font-medium text-rose-500">
-            {error}
-          </p>
-        ) : null}
+        {SECTIONS.map((s, i) => {
+          const bound = BOUND.has(s.id);
+          const on = isEnabled(s.id);
+          const isOpen = open === s.id;
+          const done = bound ? on && hasBody(content, s.id) : hasBody(content, s.id);
+          return (
+            <section key={s.id} id={s.id} ref={(n) => { sectionRefs.current[s.id] = n; }}
+              className="zovi-sec-in mb-3 overflow-hidden rounded-3xl border bg-white shadow-sm transition-shadow"
+              style={{
+                animationDelay: `${Math.min(i, 6) * 50}ms`,
+                scrollMarginTop: 140,
+                borderColor: isOpen ? `${accent}66` : 'rgb(231 229 228)',
+                boxShadow: isOpen ? `0 10px 30px ${accent}1f` : undefined,
+              }}>
+              <div role="button" tabIndex={0} aria-expanded={isOpen} aria-controls={`panel-${s.id}`}
+                onClick={() => { playClick(); setOpen(isOpen ? null : s.id); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(isOpen ? null : s.id); } }}
+                className="flex w-full cursor-pointer items-center gap-3 p-4 text-left transition hover:bg-stone-50 sm:p-5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-lg transition-colors"
+                  style={{ backgroundColor: isOpen ? accent : `${accent}1f`, color: isOpen ? onAccent : undefined }} aria-hidden="true">{s.icon}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <h2 className="truncate text-[15px] font-bold text-stone-900">{s.label}</h2>
+                    {done ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" title="Заполнено" /> : null}
+                  </div>
+                  <p className="truncate text-[11px] text-stone-500">{s.hint}</p>
+                </div>
+                {bound ? (
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className={`hidden text-[10px] font-bold uppercase tracking-wider sm:inline ${on ? 'text-emerald-600' : 'text-stone-400'}`}>{on ? 'включена' : 'выключена'}</span>
+                    <Switch on={on} label={s.label} onClick={() => { playClick(); setBlock(s.id, !on); }} />
+                  </div>
+                ) : null}
+                <span className={`shrink-0 text-stone-400 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true">▾</span>
+              </div>
+
+              <div id={`panel-${s.id}`} className="zovi-acc" style={{ gridTemplateRows: isOpen ? '1fr' : '0fr' }}>
+                <div>
+                  <div className={`border-t border-stone-100 p-4 sm:p-5 ${isOpen ? '' : 'invisible'}`}>
+                    {bound && !on ? (
+                      <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-700">
+                        Секция выключена — гость её не увидит. Наполнение сохраняется.
+                      </p>
+                    ) : null}
+                    {body(s.id)}
+                    {headingFields(s.id)}
+                  </div>
+                </div>
+              </div>
+            </section>
+          );
+        })}
+
+        <p className="mt-6 text-center text-[11px] text-stone-500">
+          Нажмите на раздел, чтобы раскрыть его. Сохранить всё: кнопка сверху или ⌘S
+        </p>
       </div>
 
-      <div className={`fixed inset-x-0 bottom-0 z-20 backdrop-blur-xl border-t ${dark ? 'bg-black/50 border-white/10' : 'bg-white/70 border-black/5'}`}>
-        <div className="mx-auto max-w-2xl px-4 py-3 flex items-center gap-3">
-          <p className={`flex-1 min-w-0 truncate text-xs font-medium ${muted}`}>
-            {saving
-              ? 'Сохраняем…'
-              : dirty
-                ? 'Есть несохранённые изменения'
-                : saved
-                  ? 'Сохранено'
-                  : 'Всё сохранено'}
-          </p>
-          {dirty ? (
-            <button
-              type="button"
-              onClick={reset}
-              className={`shrink-0 px-4 py-2 text-xs font-bold border active:scale-95 transition ${btnGhost}`}
-            >
-              Отменить
-            </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={save}
-            disabled={!dirty || saving}
-            className={`shrink-0 px-6 py-2.5 text-sm font-bold shadow-lg disabled:opacity-35 active:scale-95 transition ${btnPrimary}`}
-          >
-            Сохранить
-          </button>
-        </div>
-      </div>
-    </div>,
+      {showTop ? (
+        <button type="button" onClick={() => reveal('main')}
+          className="fixed bottom-5 right-5 z-40 rounded-full px-4 py-3 text-[12px] font-bold shadow-xl transition hover:scale-105 active:scale-95"
+          style={{ backgroundColor: accent, color: onAccent }}>↑ В начало</button>
+      ) : null}
+    </>,
   );
 }
