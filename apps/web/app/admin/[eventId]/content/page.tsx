@@ -8,6 +8,7 @@ import BlocksEditor, { DEFAULT_ORDER, type BlockRow } from '../../../components/
 import MusicEditor, { type MusicSettings } from '../../../components/admin/MusicEditor';
 import DressCodeEditor, { type DressCodeSettings } from '../../../components/admin/DressCodeEditor';
 import SurveyEditor, { type SurveySettings } from '../../../components/admin/SurveyEditor';
+import MainEditor from '../../../components/admin/MainEditor';
 import { resolvePalette } from '../../../lib/palettes';
 
 interface ContentShape {
@@ -26,9 +27,10 @@ interface ContentShape {
 
 const API = process.env.NEXT_PUBLIC_API_URL || '';
 
-type TabId = 'blocks' | 'greeting' | 'timing' | 'dressCode' | 'venue' | 'rsvp' | 'outro' | 'music';
+type TabId = 'main' | 'blocks' | 'greeting' | 'timing' | 'dressCode' | 'venue' | 'rsvp' | 'outro' | 'music';
 
 const TABS: readonly { id: TabId; label: string; icon: string }[] = [
+  { id: 'main', label: 'Основное', icon: '⚙️' },
   { id: 'blocks', label: 'Секции', icon: '🧩' },
   { id: 'greeting', label: 'Обращение', icon: '✉️' },
   { id: 'timing', label: 'Программа', icon: '🕒' },
@@ -543,6 +545,7 @@ export default function ContentEditorPage() {
   );
 
   const dotFor = (id: TabId): string => {
+    if (id === 'main') return 'bg-current opacity-50';
     if (id === 'blocks') return 'bg-current opacity-50';
     if (id === 'music') return content.music.enabled ? 'bg-emerald-400' : 'bg-current opacity-30';
     if (id === 'rsvp') return isEnabled(content, 'rsvp') ? 'bg-emerald-400' : 'bg-current opacity-30';
@@ -692,6 +695,9 @@ export default function ContentEditorPage() {
           renderContent={(kind) => (CONTENT_KINDS.includes(kind as TabId) ? contentFor(kind) : null)}
         />
       );
+    }
+    if (tab === 'main') {
+      return <MainEditor eventId={eventId} onSaved={() => window.location.reload()} />;
     }
     if (tab === 'rsvp') {
       const on = isEnabled(content, 'rsvp');

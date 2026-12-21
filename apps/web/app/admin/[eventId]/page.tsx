@@ -3,23 +3,12 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import { playClick } from '../../utils/sound';
-import CoverPicker from '../../components/CoverPicker';
-import PalettePicker from '../../components/admin/PalettePicker';
 import { formatEventDate, formatEventTime, zonedParts } from '../../lib/invite-ui';
 import { resolvePalette } from '../../lib/palettes';
 import { coverCaption, DEFAULT_COVER } from '../../lib/covers';
 
 const EVENT_UTC_OFFSET = '+03:00';
 
-const FONT_OPTIONS = [
-  { name: 'Montserrat', var: 'var(--font-montserrat)' },
-  { name: 'Playfair Display', var: 'var(--font-playfair)' },
-  { name: 'Great Vibes', var: 'var(--font-great-vibes)' },
-  { name: 'Caveat', var: 'var(--font-caveat)' },
-  { name: 'Oswald', var: 'var(--font-oswald)' },
-  { name: 'Literata', var: 'var(--font-literata)' },
-  { name: 'Poiret One', var: 'var(--font-poiret)' }
-];
 
 const fontMap: Record<string, string> = {
   'Montserrat': 'var(--font-montserrat)', 'Playfair Display': 'var(--font-playfair)',
@@ -56,15 +45,8 @@ export default function EventDashboard() {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const isEditingRef = useRef(isEditing);
 
-  useEffect(() => { isEditingRef.current = isEditing; }, [isEditing]);
 
-  const [editForm, setEditForm] = useState({
-    title: '', dateTime: '', coverImage: DEFAULT_COVER,
-    fontFamily: 'Great Vibes', templateId: 'mint'
-  });
 
   const [localNames, setLocalNames] = useState<Record<string, string>>({});
 
@@ -82,15 +64,6 @@ export default function EventDashboard() {
       if (res.ok) {
         const json = await res.json();
         setData(json);
-        if (!isEditingRef.current) {
-          setEditForm({
-            title: json.event.title,
-            dateTime: toInputValue(json.event.dateTime),
-            coverImage: json.event.coverImage || DEFAULT_COVER,
-            fontFamily: json.event.fontFamily || 'Great Vibes',
-            templateId: json.event.templateId || 'mint'
-          });
-        }
       } else setError('Ошибка данных');
     } catch (e) { if (!isBackground) setError('Ошибка сети'); }
     if (isBackground) setRefreshing(false); else setLoading(false);
@@ -102,24 +75,6 @@ export default function EventDashboard() {
     return () => clearInterval(interval);
   }, [eventId]);
 
-  const saveChanges = async () => {
-    playClick();
-    const adminToken = localStorage.getItem(`admin_token_${eventId}`);
-    try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/events/${eventId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken as string },
-        body: JSON.stringify({
-          title: editForm.title,
-          dateTime: fromInputValue(editForm.dateTime),
-          coverImage: editForm.coverImage,
-          fontFamily: editForm.fontFamily,
-          templateId: editForm.templateId,
-        })
-      });
-      if (res.ok) { setIsEditing(false); await fetchEventData(true); } else alert('Ошибка при сохранении');
-    } catch (e) { alert('Ошибка сети'); }
-  };
 
   const generateInvite = async () => {
     playClick(); setGenerating(true);
@@ -162,7 +117,7 @@ export default function EventDashboard() {
     playClick(); navigator.clipboard.writeText(`${window.location.origin}/i/${inviteToken}`); alert('Скопировано!');
   };
 
-  const palette = resolvePalette(isEditing ? editForm.templateId : data?.event?.templateId);
+  const palette = resolvePalette(data?.event?.templateId);
   const dark = palette.dark;
   const card = `${palette.tokens.card} border`;
   const btnPrimary = `${palette.tokens.accent} rounded-xl`;
@@ -194,7 +149,7 @@ export default function EventDashboard() {
   const content = event.content ?? {};
   const placeLine = trim(content.venue?.address) || trim(content.venue?.name) || trim(event.location);
   const greetingExcerpt = trim(content.greeting) || trim(event.description);
-  const caption = coverCaption(isEditing ? editForm.coverImage : event.coverImage);
+  const caption = coverCaption(event.coverImage);
   const goingCount = invites.filter((i: any) => i.status === 'going').length;
   const notGoingCount = invites.filter((i: any) => i.status === 'not_going').length;
   const maybeCount = invites.filter((i: any) => i.status === 'maybe').length;
@@ -337,55 +292,10 @@ export default function EventDashboard() {
         <div className="mb-6 flex items-center justify-between gap-3">
           <a href="/admin" className={`px-4 py-2 text-sm font-semibold border ${btnSecondary}`}>← События</a>
           <span className={`rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider border ${card}`}>{palette.label}</span>
-          {!isEditing && (
-            <button onClick={() => { playClick(); fetchEventData(true); }} disabled={refreshing}
-              className={`p-3 border transition-all ${btnSecondary} ${refreshing ? 'opacity-50' : 'hover:scale-105 active:scale-95'}`}>{refreshing ? '⏳' : '🔄'}</button>
-          )}
         </div>
 
         <div className="mb-8 flex flex-col items-center">
-          {isEditing ? (
-            <div className="flex flex-col gap-4 w-full">
-              <input type="text" value={editForm.title} onChange={e => setEditForm({ ...editForm, title: e.target.value })}
-                className={`text-3xl font-bold w-full border rounded-xl px-3 py-2 focus:outline-none ${input}`} />
-
-              <div className="w-full overflow-hidden">
-                <input type="datetime-local" value={editForm.dateTime} onChange={e => setEditForm({ ...editForm, dateTime: e.target.value })}
-                  className={`w-full max-w-full min-w-0 box-border appearance-none border rounded-xl px-3 py-2 focus:outline-none ${input}`} />
-                <p className={`mt-1 text-xs ${muted}`}>Время московское (UTC+3)</p>
-              </div>
-
-              <div className={`w-full rounded-3xl border p-4 ${card}`}>
-                <PalettePicker value={editForm.templateId} onChange={(templateId) => { playClick(); setEditForm({ ...editForm, templateId }); }} />
-              </div>
-
-              <CoverPicker value={editForm.coverImage} onChange={(url) => { playClick(); setEditForm({ ...editForm, coverImage: url }); }} />
-
-              <div className={`p-4 rounded-2xl border ${card}`}>
-                <label className="text-sm opacity-70 mb-3 block">Шрифт заголовков секций</label>
-                <select value={editForm.fontFamily} onChange={(e) => { playClick(); setEditForm({ ...editForm, fontFamily: e.target.value }); }}
-                  className={`w-full p-3 rounded-xl border text-sm focus:outline-none ${input}`}
-                  style={{ fontFamily: FONT_OPTIONS.find(f => f.name === editForm.fontFamily)?.var }}>
-                  {FONT_OPTIONS.map(font => (<option key={font.name} value={font.name} style={{ fontFamily: font.var }}>{font.name}</option>))}
-                </select>
-                <p className="mt-3 text-xs opacity-60">
-                  Открытка готовая: надпись уже в картинке, двигать текст не нужно. Эта же картинка — превью ссылки в мессенджере.
-                </p>
-              </div>
-
-              <div className={`rounded-2xl border p-4 text-sm ${card}`}>
-                <p className="font-semibold">Место, обращение, программа и дресс-код</p>
-                <p className={`mt-1 text-xs ${muted}`}>Редактируются в «Наполнении приглашения».</p>
-              </div>
-
-              <div className="flex gap-2">
-                <button onClick={saveChanges} className={`px-6 py-2.5 font-semibold ${btnPrimary}`}>Сохранить</button>
-                <button onClick={() => { playClick(); setIsEditing(false); fetchEventData(true); }} className={`px-6 py-2.5 font-semibold border ${btnSecondary}`}>Отмена</button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="w-full max-w-[340px] mb-4">
+                        <div className="w-full max-w-[340px] mb-4">
                 <button onClick={() => { playClick(); setIsPreviewOpen(true); }} className="group relative block w-full overflow-hidden rounded-3xl border border-black/10 shadow-xl transition-transform hover:scale-[1.02] active:scale-100">
                   <img src={event.coverImage} alt={caption} className="w-full" />
                   <span className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -400,23 +310,19 @@ export default function EventDashboard() {
                 <p className={`mt-1 text-sm font-medium ${muted}`}>{dateLine(event.dateTime)}</p>
                 <p className={`text-sm font-medium ${muted}`}>📍 {placeLine || 'Место не указано'}</p>
                 {greetingExcerpt && <p className={`mt-1 text-sm opacity-80 line-clamp-2 max-w-sm mx-auto ${muted}`}>{greetingExcerpt}</p>}
-                <button onClick={() => { playClick(); setIsEditing(true); }} className={`mt-4 px-6 py-2 text-sm font-semibold border transition-all shadow-sm active:scale-95 ${btnSecondary}`}>✏️ Редактировать</button>
               </div>
-            </>
-          )}
         </div>
 
-        {!isEditing && (
-          <a href={`/admin/${eventId}/content`} onClick={() => playClick()}
+        <a href={`/admin/${eventId}/content`} onClick={() => playClick()}
             className={`flex items-center gap-3 w-full p-4 mb-8 border transition-all hover:scale-[1.01] active:scale-[0.99] shadow-sm rounded-2xl ${card}`}>
             <span className="text-2xl shrink-0">🧩</span>
             <span className="flex-1 min-w-0 text-left">
               <span className="block font-semibold">Наполнение приглашения</span>
-              <span className={`block text-xs ${muted}`}>Программа дня, дресс-код, место, музыка</span>
+              <span className={`block text-xs ${muted}`}>Название, дата, обложка, палитра и все секции</span>
             </span>
             <span className={`shrink-0 text-lg ${muted}`}>→</span>
           </a>
-        )}
+
 
         <div className="grid grid-cols-3 gap-4 mb-8">
           <div className={`p-4 rounded-2xl text-center ${card}`}>
