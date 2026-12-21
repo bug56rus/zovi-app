@@ -5,8 +5,9 @@ import type { ThemeTokens } from '../../lib/invite-ui';
 
 /**
  * «Место» — площадка, адрес и переход в карты.
- * Схема сверху условная, декоративная: навигацию дают кнопки, а не рисунок.
- * Появление по скроллу: схема → тропинка → метка → адрес → кнопки.
+ * Сцена намеренно универсальная: фасад с арочным входом, тёплые окна,
+ * ступени и дорога к двери. Подходит залу, ресторану, загородному дому
+ * и обычной квартире — никакой привязки к природе.
  */
 export interface VenueCardProps {
   name: string;
@@ -37,20 +38,22 @@ function readableInk(hex: string): string {
 const CSS = `
   @keyframes zovi-venue-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
   .zovi-venue-rise { animation: zovi-venue-rise .55s cubic-bezier(.16,1,.3,1) both; }
-  @keyframes zovi-venue-route { from { stroke-dashoffset: 240; opacity: 0; } 25% { opacity: .75; } to { stroke-dashoffset: 0; opacity: .75; } }
+  @keyframes zovi-venue-build { from { opacity: 0; transform: translateY(18px) scaleY(.92); } to { opacity: 1; transform: none; } }
+  .zovi-venue-build { animation: zovi-venue-build .7s cubic-bezier(.16,1,.3,1) both; transform-origin: 50% 100%; transform-box: fill-box; }
+  @keyframes zovi-venue-route { from { stroke-dashoffset: 240; opacity: 0; } 25% { opacity: .7; } to { stroke-dashoffset: 0; opacity: .7; } }
   .zovi-venue-route { stroke-dasharray: 7 7; animation: zovi-venue-route 1.1s cubic-bezier(.4,0,.2,1) both; }
-  @keyframes zovi-venue-drop { 0% { opacity: 0; transform: translateY(-26px) scale(.7); } 60% { opacity: 1; transform: translateY(3px) scale(1.06); } 100% { opacity: 1; transform: none; } }
-  .zovi-venue-drop { animation: zovi-venue-drop .7s cubic-bezier(.22,1.2,.36,1) both; transform-origin: 50% 100%; }
-  @keyframes zovi-venue-pulse { 0% { transform: scale(.6); opacity: .55; } 100% { transform: scale(1.9); opacity: 0; } }
-  .zovi-venue-pulse { animation: zovi-venue-pulse 2.6s ease-out infinite; transform-origin: center; }
-  @keyframes zovi-venue-shimmer { 0%,100% { opacity: .25; } 50% { opacity: .7; } }
-  .zovi-venue-shimmer { animation: zovi-venue-shimmer 3.4s ease-in-out infinite; }
+  @keyframes zovi-venue-drop { 0% { opacity: 0; transform: translateY(-24px) scale(.7); } 60% { opacity: 1; transform: translateY(3px) scale(1.06); } 100% { opacity: 1; transform: none; } }
+  .zovi-venue-drop { animation: zovi-venue-drop .7s cubic-bezier(.22,1.2,.36,1) both; transform-origin: 50% 100%; transform-box: fill-box; }
+  @keyframes zovi-venue-pulse { 0% { transform: scale(.6); opacity: .5; } 100% { transform: scale(1.9); opacity: 0; } }
+  .zovi-venue-pulse { animation: zovi-venue-pulse 2.6s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes zovi-venue-glow { 0%,100% { opacity: .38; } 50% { opacity: .82; } }
+  .zovi-venue-glow { animation: zovi-venue-glow 3.6s ease-in-out infinite; }
   @keyframes zovi-venue-twinkle { 0%,100% { opacity: .2; transform: scale(.8); } 50% { opacity: .85; transform: scale(1.15); } }
   .zovi-venue-spark { animation: zovi-venue-twinkle 3s ease-in-out infinite; }
   .zovi-venue-wait { opacity: 0; }
   @media (prefers-reduced-motion: reduce) {
-    .zovi-venue-rise, .zovi-venue-drop, .zovi-venue-pulse, .zovi-venue-shimmer, .zovi-venue-spark { animation: none; }
-    .zovi-venue-route { animation: none; stroke-dashoffset: 0; opacity: .75; }
+    .zovi-venue-rise, .zovi-venue-build, .zovi-venue-drop, .zovi-venue-pulse, .zovi-venue-glow, .zovi-venue-spark { animation: none; }
+    .zovi-venue-route { animation: none; stroke-dashoffset: 0; opacity: .7; }
     .zovi-venue-wait { opacity: 1; }
   }
 `;
@@ -60,16 +63,6 @@ function Spark({ size = 10, className = '' }: { size?: number; className?: strin
     <svg width={size} height={size} viewBox="0 0 14 14" fill="none" aria-hidden="true" className={className}>
       <path d="M7 0.5L8.6 5.4L13.5 7L8.6 8.6L7 13.5L5.4 8.6L0.5 7L5.4 5.4Z" fill="currentColor" />
     </svg>
-  );
-}
-
-function Pine({ x, y, s, fill }: { x: number; y: number; s: number; fill: string }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${s})`} fill={fill}>
-      <path d="M0 0 L9 20 L-9 20 Z" opacity="0.85" />
-      <path d="M0 9 L12 32 L-12 32 Z" />
-      <rect x="-1.6" y="31" width="3.2" height="7" rx="1.2" />
-    </g>
   );
 }
 
@@ -113,7 +106,7 @@ export default function VenueCard({
       if (disposed) return;
       setStep(next);
       if (next >= TOTAL) return;
-      const delay = next === 1 ? 260 : next === 2 ? 620 : next === 3 ? 420 : 300;
+      const delay = next === 1 ? 260 : next === 2 ? 640 : next === 3 ? 420 : 300;
       const id = window.setTimeout(() => advance(next + 1), delay);
       timers.current.push(id);
     };
@@ -202,51 +195,64 @@ export default function VenueCard({
 
       <div className={`mt-8 rounded-3xl border overflow-hidden shadow-xl backdrop-blur-sm ${theme.card}`}>
         <div className="relative">
-          <svg viewBox="0 0 400 176" className="block w-full" role="img" aria-label="Условная схема площадки">
+          <svg viewBox="0 0 400 176" className="block w-full" role="img" aria-label="Условный фасад площадки">
             <defs>
               <linearGradient id="zovi-venue-sky" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={accent} stopOpacity="0.22" />
                 <stop offset="100%" stopColor={accent} stopOpacity="0.04" />
               </linearGradient>
+              <linearGradient id="zovi-venue-door" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={accent} stopOpacity="0.95" />
+                <stop offset="100%" stopColor={accent} stopOpacity="0.7" />
+              </linearGradient>
             </defs>
 
             <rect width="400" height="176" fill="url(#zovi-venue-sky)" />
 
-            <g className={cls(1, 'zovi-venue-rise')}>
-              <path d="M0 120 C70 100 130 116 200 104 C270 92 330 108 400 96 L400 176 L0 176 Z" fill={accent} opacity="0.12" />
-              <ellipse cx="108" cy="150" rx="86" ry="22" fill={accent} opacity="0.24" />
-              <g stroke={accent} strokeWidth="1.6" strokeLinecap="round" className="zovi-venue-shimmer">
-                <path d="M62 146 H104" />
-                <path d="M78 153 H132" />
-                <path d="M96 140 H126" />
+            <g className={cls(1, 'zovi-venue-build')}>
+              <rect x="0" y="152" width="400" height="24" fill={accent} opacity="0.1" />
+              <line x1="0" y1="152" x2="400" y2="152" stroke={accent} strokeWidth="1.4" opacity="0.35" />
+
+              <rect x="104" y="112" width="36" height="40" rx="3" fill={accent} opacity="0.16" stroke={accent} strokeOpacity="0.4" strokeWidth="1.2" />
+              <rect x="260" y="112" width="36" height="40" rx="3" fill={accent} opacity="0.16" stroke={accent} strokeOpacity="0.4" strokeWidth="1.2" />
+              <rect x="114" y="122" width="16" height="16" rx="2" fill={accent} className="zovi-venue-glow" />
+              <rect x="270" y="122" width="16" height="16" rx="2" fill={accent} className="zovi-venue-glow" />
+
+              <rect x="140" y="76" width="120" height="76" rx="3" fill={accent} opacity="0.2" stroke={accent} strokeOpacity="0.5" strokeWidth="1.4" />
+              <path d="M132 76 L200 48 L268 76 Z" fill={accent} opacity="0.26" stroke={accent} strokeOpacity="0.5" strokeWidth="1.4" strokeLinejoin="round" />
+              <rect x="130" y="73" width="140" height="5" rx="2.5" fill={accent} opacity="0.55" />
+              <path d="M200 58 L203 63 L200 68 L197 63 Z" fill={accent} opacity="0.8" />
+
+              <rect x="152" y="96" width="26" height="26" rx="3" fill={accent} className="zovi-venue-glow" />
+              <rect x="222" y="96" width="26" height="26" rx="3" fill={accent} className="zovi-venue-glow" />
+              <g stroke={accent} strokeOpacity="0.55" strokeWidth="1.2">
+                <line x1="165" y1="96" x2="165" y2="122" />
+                <line x1="152" y1="109" x2="178" y2="109" />
+                <line x1="235" y1="96" x2="235" y2="122" />
+                <line x1="222" y1="109" x2="248" y2="109" />
               </g>
-              <Pine x={44} y={78} s={1.15} fill={accent} />
-              <Pine x={82} y={92} s={0.85} fill={accent} />
-              <Pine x={352} y={84} s={1.05} fill={accent} />
-              <Pine x={318} y={98} s={0.75} fill={accent} />
-              <Pine x={168} y={96} s={0.6} fill={accent} />
+
+              <path d="M186 152 L186 118 A14 14 0 0 1 214 118 L214 152 Z" fill="url(#zovi-venue-door)" />
+              <path d="M186 152 L186 118 A14 14 0 0 1 214 118 L214 152" fill="none" stroke={accent} strokeWidth="1.4" strokeOpacity="0.7" />
+              <circle cx="208" cy="136" r="2.2" fill={ink} />
+
+              <rect x="178" y="152" width="44" height="4" rx="2" fill={accent} opacity="0.45" />
+              <rect x="170" y="156" width="60" height="4" rx="2" fill={accent} opacity="0.3" />
             </g>
 
             <path
               className={armed && step > 1 ? 'zovi-venue-route' : 'zovi-venue-wait'}
-              d="M20 172 C90 160 120 138 180 132 C240 126 268 108 292 92"
+              d="M14 172 C70 168 118 162 176 158"
               fill="none"
               stroke={accent}
               strokeWidth="2.4"
               strokeLinecap="round"
             />
 
-            <g className={armed && step > 2 ? 'zovi-venue-drop' : 'zovi-venue-wait'}>
-              <circle cx="292" cy="86" r="16" fill={accent} opacity="0.3" className="zovi-venue-pulse" />
-              <path
-                d="M292 62 C301.4 62 309 69.6 309 79 C309 91 292 106 292 106 C292 106 275 91 275 79 C275 69.6 282.6 62 292 62 Z"
-                fill={accent}
-              />
-              <circle cx="292" cy="78.5" r="5.6" fill={ink} />
-            </g>
-
-            <g fill={accent}>
-              <Spark />
+            <g className={armed && step > 2 ? 'zovi-venue-drop' : 'zovi-venue-wait'} transform="translate(200 4)">
+              <circle cx="0" cy="17" r="16" fill={accent} opacity="0.3" className="zovi-venue-pulse" />
+              <path d="M0 0 C9.4 0 17 7.6 17 17 C17 29 0 44 0 44 C0 44 -17 29 -17 17 C-17 7.6 -9.4 0 0 0 Z" fill={accent} />
+              <circle cx="0" cy="16.5" r="5.6" fill={ink} />
             </g>
           </svg>
 
