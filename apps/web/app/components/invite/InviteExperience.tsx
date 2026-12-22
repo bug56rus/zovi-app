@@ -1,23 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { ThemeTokens } from '../../lib/invite-ui';
+import { formatEventDate, formatEventTime } from '../../lib/invite-ui';
 
 /**
- * Envelope unlock + soundtrack. The veil and the wax seal take their colours
- * from the event palette, so the organizer's choice is visible before the tap.
- *
- * iOS Safari rejects audio.play() outside a gesture, so the AudioContext is
- * created and resumed synchronously inside the tap handler.
+ * Кружевной конверт на весь экран. Две кружевные створки сходятся к овальной
+ * печати, между ними веер плиссированного шёлка и россыпь жемчужин.
+ * По нажатию створки расходятся, открывается кружевной картуш с построчным
+ * проявлением имён и даты, затем — само приглашение.
  */
-
-const SCRIPT_FONT = 'var(--font-great-vibes)';
-const SEAL_SIZE = 'clamp(78px, 27vw, 108px)';
-const SEAL_TEXT = 'clamp(34px, 12vw, 54px)';
-const SEAL_TOP = '82%';
-
-export interface MusicConfig {
+export interface InviteMusic {
   enabled: boolean;
   url: string;
   volume: number;
@@ -25,553 +19,465 @@ export interface MusicConfig {
 }
 
 export interface InviteExperienceProps {
-  children: ReactNode;
   envelopeEnabled: boolean;
+  eventTitle: string;
+  dateTime: string;
+  venueName?: string;
   monogram: string;
   caption: string;
   theme: ThemeTokens;
   font: string;
-  music: MusicConfig;
-  sealImage: string;
-  veilImage: string;
+  music: InviteMusic;
+  sealImage?: string;
+  veilImage?: string;
+  children: ReactNode;
 }
 
-type Phase = 'closed' | 'opening' | 'open';
+const SCRIPT = 'var(--font-great-vibes)';
 
-const BELLS = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99];
-const PADS: readonly number[][] = [
-  [146.83, 220.0, 369.99],
-  [123.47, 185.0, 293.66],
-  [98.0, 146.83, 246.94],
-  [110.0, 164.81, 277.18],
+const PEARLS = [
+  { x: 46, y: 96, r: 4.2 }, { x: 330, y: 74, r: 3.4 }, { x: 92, y: 250, r: 3.8 },
+  { x: 318, y: 300, r: 4.6 }, { x: 160, y: 150, r: 3 }, { x: 252, y: 208, r: 3.6 },
+  { x: 62, y: 372, r: 4 }, { x: 344, y: 402, r: 3.2 }, { x: 196, y: 330, r: 3.4 },
+  { x: 118, y: 420, r: 3.6 }, { x: 286, y: 452, r: 4.2 }, { x: 210, y: 40, r: 3 },
 ];
-const PATTERN = [0, 2, 4, 5, 3, 5, 7, 4, 2, 4, 6, 5, 1, 3, 5, 2];
-const STEP_SECONDS = 0.62;
 
-interface Engine {
-  ctx: AudioContext;
-  master: GainNode;
-  bus: GainNode;
-  timer: number | null;
-  nextNote: number;
-  step: number;
-  target: number;
-}
+const SPARKS = [
+  { left: '12%', top: '18%', size: 10, delay: 0 },
+  { left: '84%', top: '24%', size: 13, delay: 800 },
+  { left: '20%', top: '72%', size: 9, delay: 1600 },
+  { left: '78%', top: '68%', size: 12, delay: 2400 },
+];
 
-function makeImpulse(ctx: AudioContext): AudioBuffer {
-  const length = Math.floor(ctx.sampleRate * 2.4);
-  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
-  for (let channel = 0; channel < 2; channel += 1) {
-    const data = buffer.getChannelData(channel);
-    for (let i = 0; i < length; i += 1) {
-      const decay = 1 - i / length;
-      data[i] = (Math.random() * 2 - 1) * Math.pow(decay, 2.6);
-    }
+function scallop(x1: number, y1: number, x2: number, y2: number, count: number, depth: number): string {
+  const dx = (x2 - x1) / count;
+  const dy = (y2 - y1) / count;
+  const nx = -(y2 - y1);
+  const ny = x2 - x1;
+  const len = Math.hypot(nx, ny) || 1;
+  const ux = (nx / len) * depth;
+  const uy = (ny / len) * depth;
+  let d = '';
+  for (let i = 0; i < count; i += 1) {
+    const sx = x1 + dx * i;
+    const sy = y1 + dy * i;
+    const ex = x1 + dx * (i + 1);
+    const ey = y1 + dy * (i + 1);
+    d += `Q${((sx + ex) / 2 + ux).toFixed(1)},${((sy + ey) / 2 + uy).toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
   }
-  return buffer;
+  return d;
 }
 
-function createEngine(volume: number): Engine | null {
-  const Ctor =
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctor) return null;
+const TOP_PATH = `M0,0 L400,0 ${scallop(400, 0, 200, 424, 15, 9)} ${scallop(200, 424, 0, 0, 15, 9)} Z`;
+const BOTTOM_PATH = `M0,440 L400,440 ${scallop(400, 440, 200, 16, 15, -9)} ${scallop(200, 16, 0, 440, 15, -9)} Z`;
 
-  const ctx = new Ctor();
-  const target = Math.min(1, Math.max(0, volume / 100)) * 0.55;
-
-  const master = ctx.createGain();
-  master.gain.value = 0;
-  master.connect(ctx.destination);
-
-  const bus = ctx.createGain();
-  bus.gain.value = 1;
-
-  const dry = ctx.createGain();
-  dry.gain.value = 0.78;
-  bus.connect(dry);
-  dry.connect(master);
-
-  const convolver = ctx.createConvolver();
-  convolver.buffer = makeImpulse(ctx);
-  const wet = ctx.createGain();
-  wet.gain.value = 0.42;
-  bus.connect(convolver);
-  convolver.connect(wet);
-  wet.connect(master);
-
-  return { ctx, master, bus, timer: null, nextNote: 0, step: 0, target };
-}
-
-function bell(engine: Engine, freq: number, at: number, pan: number) {
-  const { ctx, bus } = engine;
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.exponentialRampToValueAtTime(0.24, at + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + 2.7);
-
-  const core = ctx.createOscillator();
-  core.type = 'sine';
-  core.frequency.value = freq;
-
-  const shimmer = ctx.createOscillator();
-  shimmer.type = 'triangle';
-  shimmer.frequency.value = freq * 2.008;
-  const shimmerGain = ctx.createGain();
-  shimmerGain.gain.value = 0.16;
-  shimmer.connect(shimmerGain);
-  shimmerGain.connect(gain);
-  core.connect(gain);
-
-  if (typeof ctx.createStereoPanner === 'function') {
-    const panner = ctx.createStereoPanner();
-    panner.pan.value = pan;
-    gain.connect(panner);
-    panner.connect(bus);
-  } else {
-    gain.connect(bus);
-  }
-
-  core.start(at);
-  shimmer.start(at);
-  core.stop(at + 2.8);
-  shimmer.stop(at + 2.8);
-}
-
-function pad(engine: Engine, chord: readonly number[], at: number) {
-  const { ctx, bus } = engine;
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.linearRampToValueAtTime(0.055, at + 1.4);
-  gain.gain.linearRampToValueAtTime(0.0001, at + 6.2);
-  gain.connect(bus);
-
-  chord.forEach((freq, index) => {
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.value = freq;
-    osc.detune.value = index * 4 - 4;
-    osc.connect(gain);
-    osc.start(at);
-    osc.stop(at + 6.4);
-  });
-}
-
-function schedule(engine: Engine) {
-  const horizon = engine.ctx.currentTime + 0.8;
-  while (engine.nextNote < horizon) {
-    const index = engine.step % PATTERN.length;
-    bell(engine, BELLS[PATTERN[index]], engine.nextNote, ((engine.step % 5) - 2) / 3);
-    if (engine.step % 8 === 0) {
-      pad(engine, PADS[(engine.step / 8) % PADS.length], engine.nextNote);
-    }
-    engine.nextNote += STEP_SECONDS;
-    engine.step += 1;
-  }
-}
+const FRAME_OUT = 'M22,132 Q22,22 200,22 Q378,22 378,132 L378,588 Q378,698 200,698 Q22,698 22,588 Z';
+const FRAME_IN = 'M50,146 Q50,50 200,50 Q350,50 350,146 L350,574 Q350,670 200,670 Q50,670 50,574 Z';
 
 const CSS = `
-  @keyframes zovi-env-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-  .zovi-env-float { animation: zovi-env-float 4.5s ease-in-out infinite; }
-  @keyframes zovi-env-twinkle { 0%,100% { opacity: .15; transform: scale(.7); } 50% { opacity: .9; transform: scale(1.2); } }
-  .zovi-env-spark { animation: zovi-env-twinkle 3s ease-in-out infinite; }
-  @keyframes zovi-env-pulse { 0%,100% { transform: scale(1); opacity: .5; } 50% { transform: scale(1.4); opacity: 0; } }
-  .zovi-env-pulse { animation: zovi-env-pulse 2.4s ease-out infinite; }
-  @keyframes zovi-seal-glow { 0%,100% { opacity: .35; transform: scale(1); } 50% { opacity: .7; transform: scale(1.08); } }
-  .zovi-seal-glow { animation: zovi-seal-glow 3.6s ease-in-out infinite; }
-  .zovi-env-flap { transform-origin: top center; transition: transform .75s cubic-bezier(.6,.05,.28,1); backface-visibility: hidden; }
-  .zovi-env-letter { transition: transform .8s cubic-bezier(.22,1,.36,1) .28s, opacity .5s ease .28s; }
-  .zovi-env-veil { transition: opacity .5s ease, transform .6s cubic-bezier(.22,1,.36,1); }
-  @keyframes zovi-note-wave { 0%,100% { opacity: .3; } 50% { opacity: 1; } }
-  .zovi-note-wave { animation: zovi-note-wave 1.3s ease-in-out infinite; }
+  @keyframes zovi-lc-sheen { 0% { transform: translateX(-120%) skewX(-14deg); opacity: 0; } 14% { opacity: .7; } 46% { opacity: 0; } 100% { transform: translateX(120%) skewX(-14deg); opacity: 0; } }
+  .zovi-lc-sheen { animation: zovi-lc-sheen 8s ease-in-out infinite; }
+  @keyframes zovi-lc-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+  .zovi-lc-breathe { animation: zovi-lc-breathe 4.2s ease-in-out infinite; }
+  @keyframes zovi-lc-hint { 0%,100% { opacity: .5; transform: translateY(0); } 50% { opacity: 1; transform: translateY(4px); } }
+  .zovi-lc-hint { animation: zovi-lc-hint 2.6s ease-in-out infinite; }
+  @keyframes zovi-lc-twinkle { 0%,100% { opacity: .12; transform: scale(.7); } 50% { opacity: .85; transform: scale(1.2); } }
+  .zovi-lc-spark { animation: zovi-lc-twinkle 4.6s ease-in-out infinite; }
+  @keyframes zovi-lc-line { from { opacity: 0; transform: translateY(16px); filter: blur(5px); } to { opacity: 1; transform: none; filter: blur(0); } }
+  .zovi-lc-line { animation: zovi-lc-line .95s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes zovi-lc-rule { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+  .zovi-lc-rule { animation: zovi-lc-rule 1s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes zovi-lc-out { to { opacity: 0; transform: scale(1.05); filter: blur(7px); } }
+  .zovi-lc-out { animation: zovi-lc-out .7s ease-in both; }
+  .zovi-lc-panel { transition: transform 1.05s cubic-bezier(.62,.02,.24,1); will-change: transform; }
+  .zovi-lc-seal { transition: transform .9s cubic-bezier(.62,.02,.24,1), opacity .6s ease; }
+  .zovi-lc-fade { transition: opacity .7s ease; }
+  .zovi-lc-btn:focus-visible { outline: 3px solid rgba(255,255,255,.9); outline-offset: -6px; }
   @media (prefers-reduced-motion: reduce) {
-    .zovi-env-float, .zovi-env-spark, .zovi-env-pulse, .zovi-note-wave, .zovi-seal-glow { animation: none; }
-    .zovi-env-flap, .zovi-env-letter, .zovi-env-veil { transition-duration: .01ms; }
+    .zovi-lc-sheen, .zovi-lc-breathe, .zovi-lc-hint, .zovi-lc-spark, .zovi-lc-line, .zovi-lc-rule, .zovi-lc-out { animation: none; }
+    .zovi-lc-panel, .zovi-lc-seal, .zovi-lc-fade { transition: none; }
   }
 `;
 
-function Spark({
-  size = 12,
-  className = '',
-  style,
-}: {
-  size?: number;
-  className?: string;
-  style?: CSSProperties;
-}) {
+function LaceDefs({ id, tint }: { id: string; tint: string }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 14 14"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-      style={style}
-    >
+    <defs>
+      <linearGradient id={`${id}-paper`} x1="0" y1="0" x2="0.3" y2="1">
+        <stop offset="0%" stopColor="#fffaf6" />
+        <stop offset="55%" stopColor="#f8ece6" />
+        <stop offset="100%" stopColor="#f0dfd7" />
+      </linearGradient>
+      <pattern id={`${id}-net`} width="14" height="14" patternUnits="userSpaceOnUse">
+        <path d="M0 7 L7 0 L14 7 L7 14 Z" fill="none" stroke="#ffffff" strokeWidth="0.7" opacity="0.55" />
+      </pattern>
+      <pattern id={`${id}-lace`} width="88" height="88" patternUnits="userSpaceOnUse">
+        <g fill="none" stroke="#ffffff" strokeWidth="1.7" strokeLinecap="round">
+          <g transform="translate(44 44)">
+            {[0, 72, 144, 216, 288].map((angle) => (
+              <ellipse key={angle} cx="0" cy="-11" rx="5.2" ry="9" transform={`rotate(${angle})`} />
+            ))}
+            <circle cx="0" cy="0" r="3.4" />
+          </g>
+          <path d="M8 8 Q20 18 12 30 Q4 20 8 8 Z" />
+          <path d="M80 80 Q68 70 76 58 Q84 68 80 80 Z" />
+          <path d="M0 44 Q14 44 22 36" opacity="0.8" />
+          <path d="M88 44 Q74 44 66 52" opacity="0.8" />
+          <circle cx="0" cy="0" r="2.2" /><circle cx="88" cy="0" r="2.2" />
+          <circle cx="0" cy="88" r="2.2" /><circle cx="88" cy="88" r="2.2" />
+          <circle cx="44" cy="4" r="1.6" /><circle cx="44" cy="84" r="1.6" />
+        </g>
+      </pattern>
+      <pattern id={`${id}-shade`} width="88" height="88" patternUnits="userSpaceOnUse">
+        <g fill="none" stroke={tint} strokeWidth="2.1" strokeLinecap="round" opacity="0.5">
+          <g transform="translate(44 44)">
+            {[0, 72, 144, 216, 288].map((angle) => (
+              <ellipse key={angle} cx="0" cy="-11" rx="5.2" ry="9" transform={`rotate(${angle})`} />
+            ))}
+            <circle cx="0" cy="0" r="3.4" />
+          </g>
+          <path d="M8 8 Q20 18 12 30 Q4 20 8 8 Z" />
+          <path d="M80 80 Q68 70 76 58 Q84 68 80 80 Z" />
+        </g>
+      </pattern>
+      <radialGradient id={`${id}-pearl`} cx="34%" cy="30%" r="70%">
+        <stop offset="0%" stopColor="#ffffff" />
+        <stop offset="55%" stopColor="#f6ece6" />
+        <stop offset="100%" stopColor="#d9c3ba" />
+      </radialGradient>
+    </defs>
+  );
+}
+
+function LacePanel({ id, path, tint }: { id: string; path: string; tint: string }) {
+  return (
+    <svg viewBox="0 0 400 440" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+      <LaceDefs id={id} tint={tint} />
+      <path d={path} fill={`url(#${id}-paper)`} />
+      <path d={path} fill={`url(#${id}-net)`} />
+      <path d={path} fill={`url(#${id}-shade)`} transform="translate(1.8 2.2)" />
+      <path d={path} fill={`url(#${id}-lace)`} />
+      <path d={path} fill="none" stroke="#ffffff" strokeWidth="2.6" opacity="0.95" />
+      <path d={path} fill="none" stroke={tint} strokeWidth="0.9" opacity="0.35" transform="translate(0 1.4)" />
+      {PEARLS.map((pearl, index) => (
+        <g key={index}>
+          <circle cx={pearl.x} cy={pearl.y + 1.4} r={pearl.r} fill={tint} opacity="0.3" />
+          <circle cx={pearl.x} cy={pearl.y} r={pearl.r} fill={`url(#${id}-pearl)`} />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function Spark({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 14 14" fill="none" aria-hidden="true">
       <path d="M7 0.5L8.6 5.4L13.5 7L8.6 8.6L7 13.5L5.4 8.6L0.5 7L5.4 5.4Z" fill="currentColor" />
     </svg>
   );
 }
 
-const SPARKS = [
-  { top: '12%', left: '14%', size: 10, delay: '0ms' },
-  { top: '22%', left: '82%', size: 14, delay: '600ms' },
-  { top: '68%', left: '10%', size: 12, delay: '1200ms' },
-  { top: '78%', left: '86%', size: 9, delay: '300ms' },
-  { top: '38%', left: '92%', size: 8, delay: '900ms' },
-  { top: '86%', left: '40%', size: 11, delay: '1500ms' },
-];
-
 export default function InviteExperience({
-  children,
-  envelopeEnabled,
-  monogram,
-  caption,
-  theme,
-  music,
-  sealImage,
-  veilImage,
+  envelopeEnabled, eventTitle, dateTime, venueName, monogram, caption, theme, font, music, veilImage, children,
 }: InviteExperienceProps) {
-  const [phase, setPhase] = useState<Phase>(envelopeEnabled ? 'closed' : 'open');
-  const [playing, setPlaying] = useState(false);
-  const [synthMode, setSynthMode] = useState(music.url.length === 0);
+  const [phase, setPhase] = useState<'sealed' | 'parting' | 'card' | 'open'>(envelopeEnabled ? 'sealed' : 'open');
+  const [muted, setMuted] = useState(false);
+  const [synth, setSynth] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const engineRef = useRef<Engine | null>(null);
-  const synthRef = useRef(music.url.length === 0);
-  const unlockedRef = useRef(false);
+  const timers = useRef<number[]>([]);
+  const startedRef = useRef(false);
+  const ctxRef = useRef<AudioContext | null>(null);
+  const synthTimer = useRef<number | null>(null);
 
-  const musicAvailable = music.enabled && (music.url.length > 0 || synthRef.current);
-  const showControl = music.enabled && phase === 'open';
+  const later = useCallback((fn: () => void, ms: number) => {
+    timers.current.push(window.setTimeout(fn, ms));
+  }, []);
 
-  useEffect(() => {
-    if (phase !== 'opening') return;
-    const id = window.setTimeout(() => setPhase('open'), 1150);
-    return () => window.clearTimeout(id);
-  }, [phase]);
+  const context = useCallback((): AudioContext | null => {
+    try {
+      const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctor) return null;
+      const ctx = ctxRef.current ?? new Ctor();
+      ctxRef.current = ctx;
+      void ctx.resume().catch(() => undefined);
+      return ctx;
+    } catch { return null; }
+  }, []);
 
-  useEffect(() => {
-    const locked = envelopeEnabled && phase !== 'open';
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = locked ? 'hidden' : previous || '';
-    return () => {
-      document.body.style.overflow = previous || '';
-    };
-  }, [envelopeEnabled, phase]);
+  const rustle = useCallback(() => {
+    if (muted || !music.enabled) return;
+    const ctx = context();
+    if (!ctx) return;
+    try {
+      const length = Math.floor(ctx.sampleRate * 0.5);
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i += 1) {
+        const t = i / length;
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.4) * (0.4 + 0.6 * Math.sin(t * 30));
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 2400;
+      const gain = ctx.createGain();
+      gain.gain.value = Math.min(0.26, Math.max(0.03, (music.volume / 100) * 0.3));
+      src.connect(band).connect(gain).connect(ctx.destination);
+      src.start();
+    } catch { /* тишина лучше ошибки */ }
+  }, [muted, music.enabled, music.volume, context]);
 
   const stopSynth = useCallback(() => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    if (engine.timer !== null) {
-      window.clearInterval(engine.timer);
-      engine.timer = null;
-    }
-    const now = engine.ctx.currentTime;
-    engine.master.gain.cancelScheduledValues(now);
-    engine.master.gain.setValueAtTime(engine.master.gain.value, now);
-    engine.master.gain.linearRampToValueAtTime(0.0001, now + 0.3);
+    if (synthTimer.current !== null) { window.clearInterval(synthTimer.current); synthTimer.current = null; }
+    const ctx = ctxRef.current;
+    if (ctx) { void ctx.close().catch(() => undefined); ctxRef.current = null; }
   }, []);
 
   const startSynth = useCallback(() => {
-    if (!engineRef.current) engineRef.current = createEngine(music.volume);
-    const engine = engineRef.current;
-    if (!engine) return;
-
-    void engine.ctx.resume();
-    const now = engine.ctx.currentTime;
-    engine.master.gain.cancelScheduledValues(now);
-    engine.master.gain.setValueAtTime(Math.max(0.0001, engine.master.gain.value), now);
-    engine.master.gain.linearRampToValueAtTime(engine.target, now + 1.2);
-
-    if (engine.timer === null) {
-      engine.nextNote = now + 0.12;
-      schedule(engine);
-      engine.timer = window.setInterval(() => schedule(engine), 220);
-    }
-    setPlaying(true);
-  }, [music.volume]);
-
-  const startSound = useCallback(() => {
-    unlockedRef.current = true;
-    if (synthRef.current) {
-      startSynth();
-      return;
-    }
-    const audio = audioRef.current;
-    if (!audio) {
-      synthRef.current = true;
-      setSynthMode(true);
-      startSynth();
-      return;
-    }
-    audio.volume = Math.min(1, Math.max(0, music.volume / 100));
-    const attempt = audio.play();
-    if (attempt && typeof attempt.catch === 'function') {
-      attempt.catch(() => {
-        synthRef.current = true;
-        setSynthMode(true);
-        startSynth();
+    const ctx = context();
+    if (!ctx) return;
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    const base = Math.min(0.2, Math.max(0.02, (music.volume / 100) * 0.22));
+    const motif = () => {
+      const live = ctxRef.current;
+      if (!live) return;
+      notes.forEach((freq, index) => {
+        const osc = live.createOscillator();
+        const gain = live.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const at = live.currentTime + index * 0.44;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(base, at + 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 1.6);
+        osc.connect(gain).connect(live.destination);
+        osc.start(at);
+        osc.stop(at + 1.7);
       });
-    }
-  }, [music.volume, startSynth]);
-
-  const stopSound = useCallback(() => {
-    if (synthRef.current) {
-      stopSynth();
-    } else {
-      audioRef.current?.pause();
-    }
-    setPlaying(false);
-  }, [stopSynth]);
-
-  useEffect(() => {
-    return () => {
-      const engine = engineRef.current;
-      if (!engine) return;
-      if (engine.timer !== null) window.clearInterval(engine.timer);
-      engine.timer = null;
-      void engine.ctx.close();
-      engineRef.current = null;
     };
+    motif();
+    synthTimer.current = window.setInterval(motif, 6400);
+    setSynth(true);
+  }, [context, music.volume]);
+
+  const playAudio = useCallback(() => {
+    if (muted || !music.enabled) return;
+    const audio = audioRef.current;
+    if (!audio || !music.url) { startSynth(); return; }
+    audio.volume = Math.min(1, Math.max(0, music.volume / 100));
+    void audio.play().catch(() => startSynth());
+  }, [muted, music.enabled, music.url, music.volume, startSynth]);
+
+  const unlock = useCallback(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    if (music.enabled && music.startAfterUnlock) playAudio();
+  }, [music.enabled, music.startAfterUnlock, playAudio]);
+
+  const finish = useCallback(() => {
+    timers.current.forEach((id) => window.clearTimeout(id));
+    timers.current = [];
+    setPhase('open');
   }, []);
 
-  const openEnvelope = () => {
-    if (phase !== 'closed') return;
-    unlockedRef.current = true;
-    if (music.enabled && music.startAfterUnlock) {
-      if (!synthRef.current && !engineRef.current) {
-        engineRef.current = createEngine(music.volume);
-      }
-      void engineRef.current?.ctx.resume();
-      startSound();
-    }
-    setPhase('opening');
-  };
+  const open = useCallback(() => {
+    if (phase !== 'sealed') return;
+    unlock();
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { setPhase('open'); return; }
+    setPhase('parting');
+    rustle();
+    later(() => setPhase('card'), 1050);
+    later(() => setPhase('open'), 5200);
+  }, [phase, unlock, rustle, later]);
+
+  useEffect(() => {
+    if (phase === 'open') return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [phase]);
+
+  useEffect(() => {
+    if (envelopeEnabled || !music.enabled) return;
+    const onFirst = () => unlock();
+    window.addEventListener('pointerdown', onFirst, { once: true });
+    window.addEventListener('keydown', onFirst, { once: true });
+    return () => { window.removeEventListener('pointerdown', onFirst); window.removeEventListener('keydown', onFirst); };
+  }, [envelopeEnabled, music.enabled, unlock]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) audio.volume = Math.min(1, Math.max(0, music.volume / 100));
+  }, [music.volume]);
+
+  useEffect(() => () => {
+    timers.current.forEach((id) => window.clearTimeout(id));
+    timers.current = [];
+    stopSynth();
+  }, [stopSynth]);
 
   const toggleSound = () => {
-    if (playing) stopSound();
-    else startSound();
+    const next = !muted;
+    setMuted(next);
+    if (next) { audioRef.current?.pause(); stopSynth(); setSynth(false); }
+    else if (startedRef.current) playAudio();
   };
 
-  const onTrackError = () => {
-    if (synthRef.current) return;
-    synthRef.current = true;
-    setSynthMode(true);
-    if (unlockedRef.current) startSynth();
-  };
-
-  const opening = phase === 'opening';
-  const veilGone = phase === 'open';
+  const parted = phase !== 'sealed';
+  const showEnvelope = phase === 'sealed' || phase === 'parting';
+  const tint = '#c9a9a0';
+  const dateText = formatEventDate(dateTime);
+  const timeText = formatEventTime(dateTime);
 
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      {children}
 
-      {music.enabled && !synthMode && music.url ? (
-        <audio
-          ref={audioRef}
-          src={music.url}
-          loop
-          preload="auto"
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onError={onTrackError}
-        />
+      {music.enabled && music.url ? (
+        <audio ref={audioRef} src={music.url} loop preload="auto" onError={() => { if (startedRef.current && !muted) startSynth(); }} />
       ) : null}
 
-      {showControl ? (
+      {music.enabled ? (
         <button
           type="button"
           onClick={toggleSound}
-          aria-pressed={playing}
-          aria-label={playing ? 'Выключить музыку' : 'Включить музыку'}
-          className={`fixed top-[4.25rem] right-3 z-40 flex items-center gap-2 rounded-full pl-3 pr-3.5 h-11 backdrop-blur-xl shadow-xl border transition-transform active:scale-90 hover:scale-105 ${theme.sheet}`}
+          aria-pressed={!muted}
+          aria-label={muted ? 'Включить звук' : 'Выключить звук'}
+          className="fixed bottom-5 right-5 z-[60] flex h-12 w-12 items-center justify-center rounded-full border border-white/50 bg-white/80 text-lg shadow-xl backdrop-blur-md transition hover:scale-105 active:scale-95"
         >
-          {playing ? (
-            <span className={`absolute inset-0 rounded-full ${theme.accentSoft} zovi-env-pulse`} aria-hidden="true" />
-          ) : null}
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" className="relative z-10 shrink-0" aria-hidden="true">
-            <path d="M9 18V5l11-2v13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-            <ellipse cx="6.5" cy="18" rx="2.6" ry="2.2" stroke="currentColor" strokeWidth="1.7" />
-            <ellipse cx="17.5" cy="16" rx="2.6" ry="2.2" stroke="currentColor" strokeWidth="1.7" />
-            {!playing ? (
-              <path d="M3 3l18 18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-            ) : null}
-          </svg>
-          <span className="relative z-10 text-[10px] font-semibold uppercase tracking-[0.18em]">
-            {playing ? 'Музыка' : 'Тихо'}
-          </span>
-          {playing ? (
-            <span className="relative z-10 flex items-end gap-[2px] h-3" aria-hidden="true">
-              <span className="zovi-note-wave w-[2px] h-2 bg-current rounded-full" style={{ animationDelay: '0ms' }} />
-              <span className="zovi-note-wave w-[2px] h-3 bg-current rounded-full" style={{ animationDelay: '180ms' }} />
-              <span className="zovi-note-wave w-[2px] h-1.5 bg-current rounded-full" style={{ animationDelay: '360ms' }} />
-            </span>
-          ) : null}
+          <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span>
+          <span className="sr-only">{synth ? 'Мелодия' : 'Музыка'}</span>
         </button>
       ) : null}
 
-      {envelopeEnabled && !veilGone ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Открыть приглашение"
-          className={`fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 ${theme.page} zovi-env-veil`}
-          style={{
-            opacity: opening ? 0 : 1,
-            transform: opening ? 'scale(1.06)' : 'none',
-            pointerEvents: opening ? 'none' : 'auto',
-          }}
+      {phase === 'parting' || phase === 'card' ? (
+        <button
+          type="button"
+          onClick={finish}
+          className="fixed left-4 top-4 z-[60] rounded-full border border-white/50 bg-white/80 px-3.5 py-2 text-[11px] font-bold text-stone-700 shadow-lg backdrop-blur-md transition active:scale-95"
         >
-          <div
-            className="pointer-events-none absolute inset-0"
-            aria-hidden="true"
-            style={{ backgroundImage: veilImage }}
-          />
+          Пропустить →
+        </button>
+      ) : null}
 
-          {SPARKS.map((spark, index) => (
-            <Spark
-              key={index}
-              size={spark.size}
-              className={`zovi-env-spark absolute ${theme.muted}`}
-              style={{ top: spark.top, left: spark.left, animationDelay: spark.delay }}
+      {children}
+
+      {showEnvelope ? (
+        <div role="dialog" aria-modal="true" aria-label="Откройте приглашение"
+          className="zovi-lc-fade fixed inset-0 z-50 overflow-hidden"
+          style={{ background: 'linear-gradient(170deg,#fdf6f2 0%,#f6e7e0 55%,#eed9d1 100%)', opacity: phase === 'parting' ? 0.999 : 1 }}>
+          <div className="relative mx-auto h-full w-full max-w-[520px]">
+            <div className="absolute inset-0"
+              style={{ background: 'repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.95) 0deg 1.6deg, rgba(226,205,196,.55) 1.6deg 3.4deg)' }} />
+            <div className="absolute inset-0" style={{ background: 'radial-gradient(circle at 50% 50%, rgba(255,255,255,.7) 0%, rgba(255,255,255,0) 42%, rgba(150,110,100,.18) 100%)' }} />
+
+            <div className="zovi-lc-panel absolute inset-x-0 top-0 h-[52%]" style={{ transform: parted ? 'translateY(-104%)' : 'none' }}>
+              <LacePanel id="zovi-top" path={TOP_PATH} tint={tint} />
+            </div>
+            <div className="zovi-lc-panel absolute inset-x-0 bottom-0 h-[52%]" style={{ transform: parted ? 'translateY(104%)' : 'none' }}>
+              <LacePanel id="zovi-bottom" path={BOTTOM_PATH} tint={tint} />
+            </div>
+
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              <span className="zovi-lc-sheen absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent" aria-hidden="true" />
+            </div>
+
+            {SPARKS.map((spark, index) => (
+              <span key={index} className="zovi-lc-spark pointer-events-none absolute text-white"
+                style={{ left: spark.left, top: spark.top, animationDelay: `${spark.delay}ms` }} aria-hidden="true">
+                <Spark size={spark.size} />
+              </span>
+            ))}
+
+            <button
+              type="button"
+              onClick={open}
+              autoFocus
+              aria-label="Открыть конверт с приглашением"
+              className="zovi-lc-btn absolute inset-0 h-full w-full cursor-pointer border-0 bg-transparent"
             />
-          ))}
 
-          <button
-            type="button"
-            onClick={openEnvelope}
-            className="relative zovi-env-float focus:outline-none"
-            style={{ perspective: '900px' }}
-            aria-label="Открыть конверт"
-          >
-            <div
-              className="relative w-[min(84vw,330px)] aspect-[1.5/1] rounded-xl shadow-2xl overflow-hidden"
-              style={{
-                background: 'linear-gradient(150deg, rgba(255,255,255,0.16), rgba(0,0,0,0.22))',
-                border: '1px solid rgba(255,255,255,0.22)',
-              }}
-            >
-              <div
-                className="zovi-env-letter absolute left-[7%] right-[7%] top-[10%] bottom-[14%] rounded-md"
-                style={{
-                  background: 'linear-gradient(180deg,#fdfbf7,#f2ece2)',
-                  transform: opening ? 'translateY(-42%)' : 'none',
-                  opacity: opening ? 1 : 0.96,
-                  boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
-                }}
-              >
-                <span
-                  className="absolute inset-[7px] rounded-sm"
-                  style={{ border: '1px solid rgba(120,102,84,0.22)' }}
-                  aria-hidden="true"
-                />
-                <span
-                  className="absolute inset-[11px] rounded-sm"
-                  style={{ border: '1px solid rgba(120,102,84,0.12)' }}
-                  aria-hidden="true"
-                />
-              </div>
-
-              <div
-                className="absolute inset-x-0 bottom-0 h-[62%]"
-                style={{
-                  background: 'linear-gradient(180deg, rgba(255,255,255,0.10), rgba(0,0,0,0.30))',
-                  clipPath: 'polygon(0 22%, 50% 0, 100% 22%, 100% 100%, 0 100%)',
-                }}
-                aria-hidden="true"
-              />
-
-              <div
-                className="zovi-env-flap absolute inset-x-0 top-0 h-[64%]"
-                style={{ transform: opening ? 'rotateX(-178deg)' : 'rotateX(0deg)' }}
-                aria-hidden="true"
-              >
-                <svg
-                  className="absolute inset-0 w-full h-full"
-                  viewBox="0 0 100 100"
-                  preserveAspectRatio="none"
-                  fill="none"
-                >
+            <div className="zovi-lc-seal pointer-events-none absolute left-1/2 top-1/2"
+              style={{ transform: parted ? 'translate(-50%,-320%) scale(.86)' : 'translate(-50%,-50%)', opacity: parted ? 0 : 1 }}>
+              <div className="zovi-lc-breathe relative">
+                <span className="absolute -inset-4 rounded-full bg-white/60 blur-xl" aria-hidden="true" />
+                <svg viewBox="0 0 150 190" className="relative h-[128px] w-[100px] drop-shadow-[0_10px_18px_rgba(150,110,100,.35)]">
                   <defs>
-                    <linearGradient id="zoviFlap" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="rgba(255,255,255,0.26)" />
-                      <stop offset="100%" stopColor="rgba(0,0,0,0.20)" />
-                    </linearGradient>
+                    <radialGradient id="zovi-seal-wax" cx="34%" cy="26%" r="76%">
+                      <stop offset="0%" stopColor="#fffdfa" />
+                      <stop offset="58%" stopColor="#f6e8e0" />
+                      <stop offset="100%" stopColor="#e2c8bd" />
+                    </radialGradient>
                   </defs>
-                  <polygon points="0,0 100,0 50,100" fill="url(#zoviFlap)" />
-                  <polyline
-                    points="0,0 50,100 100,0"
-                    stroke="rgba(255,255,255,0.28)"
-                    strokeWidth="0.8"
-                    vectorEffect="non-scaling-stroke"
-                  />
+                  <ellipse cx="75" cy="95" rx="62" ry="80" fill="url(#zovi-seal-wax)" />
+                  <ellipse cx="75" cy="95" rx="62" ry="80" fill="none" stroke="#ffffff" strokeWidth="2.5" opacity="0.9" />
+                  <ellipse cx="75" cy="95" rx="52" ry="70" fill="none" stroke={tint} strokeWidth="1.2" opacity="0.55" />
+                  <g stroke={tint} strokeWidth="1.6" fill="none" strokeLinecap="round" opacity="0.85">
+                    <path d="M52 44 Q75 32 98 44" />
+                    <path d="M58 40 l-4 -6 M68 36 l-2 -7 M82 36 l2 -7 M92 40 l4 -6" />
+                    <path d="M52 146 Q75 158 98 146" />
+                    <path d="M58 150 l-4 6 M68 154 l-2 7 M82 154 l2 7 M92 150 l4 6" />
+                  </g>
+                  <text x="75" y="108" textAnchor="middle" fill={tint} style={{ fontFamily: SCRIPT, fontSize: 46 }}>{monogram}</text>
                 </svg>
-
-                <div
-                  className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
-                  style={{ top: SEAL_TOP }}
-                >
-                  <span
-                    className="zovi-seal-glow absolute -inset-2 rounded-full"
-                    style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.30), transparent 70%)' }}
-                    aria-hidden="true"
-                  />
-                  <span
-                    className="relative flex items-center justify-center rounded-full"
-                    style={{
-                      width: SEAL_SIZE,
-                      height: SEAL_SIZE,
-                      backgroundImage: sealImage,
-                      border: '1px solid rgba(255,255,255,0.30)',
-                      boxShadow:
-                        '0 10px 24px rgba(0,0,0,0.45), inset 0 2px 6px rgba(255,255,255,0.18), inset 0 -6px 12px rgba(0,0,0,0.45)',
-                    }}
-                  >
-                    <span
-                      className="absolute rounded-full"
-                      style={{ inset: '9%', border: '1px solid rgba(255,255,255,0.16)' }}
-                      aria-hidden="true"
-                    />
-                    <span
-                      className="absolute rounded-full"
-                      style={{
-                        top: '14%',
-                        left: '20%',
-                        width: '26%',
-                        height: '18%',
-                        background: 'linear-gradient(180deg, rgba(255,255,255,0.34), transparent)',
-                        filter: 'blur(2px)',
-                      }}
-                      aria-hidden="true"
-                    />
-                    <span
-                      className="relative text-white leading-none"
-                      style={{
-                        fontFamily: SCRIPT_FONT,
-                        fontSize: SEAL_TEXT,
-                        textShadow: '0 2px 4px rgba(0,0,0,0.55)',
-                      }}
-                    >
-                      {monogram}
-                    </span>
-                  </span>
-                </div>
               </div>
             </div>
-          </button>
 
-          <p
-            className={`relative mt-8 text-3xl leading-none text-center ${theme.muted}`}
-            style={{ fontFamily: SCRIPT_FONT }}
-          >
-            {caption}
-          </p>
-          <span className={`relative mt-4 ${theme.muted}`} aria-hidden="true">
-            <Spark size={13} className="zovi-env-spark" />
-          </span>
+            <div className="zovi-lc-fade pointer-events-none absolute inset-x-0 bottom-10 flex flex-col items-center gap-1"
+              style={{ opacity: parted ? 0 : 1 }}>
+              <p className="text-3xl leading-none text-[#a9827a]" style={{ fontFamily: SCRIPT }}>{caption}</p>
+              <span className="zovi-lc-hint text-base text-[#c2a49b]" aria-hidden="true">☝</span>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {phase === 'card' ? (
+        <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-label="Приглашение">
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(170deg,#fdf7f4 0%,#f8ece6 60%,#f2ded6 100%)' }} />
+          <div className="absolute inset-0 opacity-40" style={{ backgroundImage: veilImage || 'none' }} aria-hidden="true" />
+          <div className="relative mx-auto flex h-full w-full max-w-[520px] items-center justify-center px-4">
+            <svg viewBox="0 0 400 720" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+              <LaceDefs id="zovi-frame" tint={tint} />
+              <path d={`${FRAME_OUT} ${FRAME_IN}`} fillRule="evenodd" fill={`url(#zovi-frame-net)`} />
+              <path d={`${FRAME_OUT} ${FRAME_IN}`} fillRule="evenodd" fill={`url(#zovi-frame-shade)`} transform="translate(1.6 2)" />
+              <path d={`${FRAME_OUT} ${FRAME_IN}`} fillRule="evenodd" fill={`url(#zovi-frame-lace)`} />
+              <path d={FRAME_OUT} fill="none" stroke="#ffffff" strokeWidth="2.4" opacity="0.95" />
+              <path d={FRAME_IN} fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.9" />
+              {PEARLS.slice(0, 8).map((pearl, index) => (
+                <circle key={index} cx={pearl.x} cy={pearl.y + 120} r={pearl.r * 0.8} fill="url(#zovi-frame-pearl)" />
+              ))}
+            </svg>
+
+            <div className="relative z-10 flex w-full max-w-[300px] flex-col items-center text-center text-[#6d4f4a]">
+              <p className="zovi-lc-line text-[12px] leading-relaxed" style={{ fontFamily: font, animationDelay: '150ms' }}>
+                Вместе с семьями
+              </p>
+              <h1 className="zovi-lc-line mt-5 text-5xl leading-[1.12]" style={{ fontFamily: SCRIPT, animationDelay: '500ms' }}>
+                {eventTitle}
+              </h1>
+              <span className="zovi-lc-rule mt-6 block h-px w-20 bg-[#c9a9a0]" style={{ animationDelay: '900ms' }} aria-hidden="true" />
+              <p className="zovi-lc-line mt-6 text-[15px] tracking-[0.18em]" style={{ fontFamily: font, animationDelay: '1100ms' }}>
+                {dateText}
+              </p>
+              {timeText ? (
+                <p className="zovi-lc-line mt-1 text-[13px] tracking-[0.2em] opacity-70" style={{ fontFamily: font, animationDelay: '1300ms' }}>
+                  {timeText}
+                </p>
+              ) : null}
+              {venueName ? (
+                <>
+                  <span className="zovi-lc-rule mt-7 block h-px w-12 bg-[#c9a9a0]" style={{ animationDelay: '1600ms' }} aria-hidden="true" />
+                  <p className="zovi-lc-line mt-5 text-[14px]" style={{ fontFamily: font, animationDelay: '1800ms' }}>{venueName}</p>
+                </>
+              ) : null}
+              <p className="zovi-lc-line mt-8 text-[10px] uppercase tracking-[0.34em] opacity-55" style={{ animationDelay: '2200ms' }}>
+                Приглашение открывается
+              </p>
+            </div>
+          </div>
         </div>
       ) : null}
     </>
