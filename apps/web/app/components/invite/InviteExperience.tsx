@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ThemeTokens } from '../../lib/invite-ui';
 import { formatEventDate, formatEventTime } from '../../lib/invite-ui';
+import VideoEnvelope from './VideoEnvelope';
+import LaceFrame from './LaceFrame';
 
 /**
- * Кружевной конверт на весь экран. Две кружевные створки сходятся к овальной
- * печати, между ними веер плиссированного шёлка и россыпь жемчужин.
- * По нажатию створки расходятся, открывается кружевной картуш с построчным
- * проявлением имён и даты, затем — само приглашение.
+ * Приветствие гостя. Если сервер нашёл ролик в public/video — показывается
+ * видео-конверт: первый кадр как заставка, тап запускает его до конца.
+ * Иначе работает кружевной конверт: створки расходятся, открывается картуш.
+ * Звук — один переключатель, всё глушится одним действием.
  */
 export interface InviteMusic {
   enabled: boolean;
@@ -22,6 +24,10 @@ export interface InviteExperienceProps {
   envelopeEnabled: boolean;
   eventTitle: string;
   dateTime: string;
+  videoSrc?: string | null;
+  videoPoster?: string | null;
+  accent?: string;
+  dark?: boolean;
   venueName?: string;
   monogram: string;
   caption: string;
@@ -34,6 +40,7 @@ export interface InviteExperienceProps {
 }
 
 const SCRIPT = 'var(--font-great-vibes)';
+const TINT = '#c9a9a0';
 
 const PEARLS = [
   { x: 46, y: 96, r: 4.2 }, { x: 330, y: 74, r: 3.4 }, { x: 92, y: 250, r: 3.8 },
@@ -70,11 +77,18 @@ function scallop(x1: number, y1: number, x2: number, y2: number, count: number, 
 
 const TOP_PATH = `M0,0 L400,0 ${scallop(400, 0, 200, 424, 15, 9)} ${scallop(200, 424, 0, 0, 15, 9)} Z`;
 const BOTTOM_PATH = `M0,440 L400,440 ${scallop(400, 440, 200, 16, 15, -9)} ${scallop(200, 16, 0, 440, 15, -9)} Z`;
-
 const FRAME_OUT = 'M22,132 Q22,22 200,22 Q378,22 378,132 L378,588 Q378,698 200,698 Q22,698 22,588 Z';
 const FRAME_IN = 'M50,146 Q50,50 200,50 Q350,50 350,146 L350,574 Q350,670 200,670 Q50,670 50,574 Z';
 
 const CSS = `
+  html { scrollbar-width: thin; scrollbar-color: #c9a9a0 rgba(40,22,18,.22); }
+  html::-webkit-scrollbar { width: 11px; }
+  html::-webkit-scrollbar-track { background: rgba(40,22,18,.22); }
+  html::-webkit-scrollbar-thumb { background: #c9a9a0; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+  html::-webkit-scrollbar-thumb:hover { background: #b08d84; background-clip: content-box; }
+  @keyframes zovi-paper-drift { 0% { transform: translate3d(-3%,-2%,0) scale(1.05); } 50% { transform: translate3d(3%,2%,0) scale(1.12); } 100% { transform: translate3d(-3%,-2%,0) scale(1.05); } }
+  .zovi-paper-drift { animation: zovi-paper-drift 22s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .zovi-paper-drift { animation: none; } }
   @keyframes zovi-lc-sheen { 0% { transform: translateX(-120%) skewX(-14deg); opacity: 0; } 14% { opacity: .7; } 46% { opacity: 0; } 100% { transform: translateX(120%) skewX(-14deg); opacity: 0; } }
   .zovi-lc-sheen { animation: zovi-lc-sheen 8s ease-in-out infinite; }
   @keyframes zovi-lc-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.035); } }
@@ -87,19 +101,17 @@ const CSS = `
   .zovi-lc-line { animation: zovi-lc-line .95s cubic-bezier(.16,1,.3,1) both; }
   @keyframes zovi-lc-rule { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
   .zovi-lc-rule { animation: zovi-lc-rule 1s cubic-bezier(.16,1,.3,1) both; }
-  @keyframes zovi-lc-out { to { opacity: 0; transform: scale(1.05); filter: blur(7px); } }
-  .zovi-lc-out { animation: zovi-lc-out .7s ease-in both; }
   .zovi-lc-panel { transition: transform 1.05s cubic-bezier(.62,.02,.24,1); will-change: transform; }
   .zovi-lc-seal { transition: transform .9s cubic-bezier(.62,.02,.24,1), opacity .6s ease; }
   .zovi-lc-fade { transition: opacity .7s ease; }
   .zovi-lc-btn:focus-visible { outline: 3px solid rgba(255,255,255,.9); outline-offset: -6px; }
   @media (prefers-reduced-motion: reduce) {
-    .zovi-lc-sheen, .zovi-lc-breathe, .zovi-lc-hint, .zovi-lc-spark, .zovi-lc-line, .zovi-lc-rule, .zovi-lc-out { animation: none; }
+    .zovi-lc-sheen, .zovi-lc-breathe, .zovi-lc-hint, .zovi-lc-spark, .zovi-lc-line, .zovi-lc-rule { animation: none; }
     .zovi-lc-panel, .zovi-lc-seal, .zovi-lc-fade { transition: none; }
   }
 `;
 
-function LaceDefs({ id, tint }: { id: string; tint: string }) {
+function LaceDefs({ id }: { id: string }) {
   return (
     <defs>
       <linearGradient id={`${id}-paper`} x1="0" y1="0" x2="0.3" y2="1">
@@ -128,7 +140,7 @@ function LaceDefs({ id, tint }: { id: string; tint: string }) {
         </g>
       </pattern>
       <pattern id={`${id}-shade`} width="88" height="88" patternUnits="userSpaceOnUse">
-        <g fill="none" stroke={tint} strokeWidth="2.1" strokeLinecap="round" opacity="0.5">
+        <g fill="none" stroke={TINT} strokeWidth="2.1" strokeLinecap="round" opacity="0.5">
           <g transform="translate(44 44)">
             {[0, 72, 144, 216, 288].map((angle) => (
               <ellipse key={angle} cx="0" cy="-11" rx="5.2" ry="9" transform={`rotate(${angle})`} />
@@ -148,19 +160,19 @@ function LaceDefs({ id, tint }: { id: string; tint: string }) {
   );
 }
 
-function LacePanel({ id, path, tint }: { id: string; path: string; tint: string }) {
+function LacePanel({ id, path }: { id: string; path: string }) {
   return (
     <svg viewBox="0 0 400 440" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-      <LaceDefs id={id} tint={tint} />
+      <LaceDefs id={id} />
       <path d={path} fill={`url(#${id}-paper)`} />
       <path d={path} fill={`url(#${id}-net)`} />
       <path d={path} fill={`url(#${id}-shade)`} transform="translate(1.8 2.2)" />
       <path d={path} fill={`url(#${id}-lace)`} />
       <path d={path} fill="none" stroke="#ffffff" strokeWidth="2.6" opacity="0.95" />
-      <path d={path} fill="none" stroke={tint} strokeWidth="0.9" opacity="0.35" transform="translate(0 1.4)" />
+      <path d={path} fill="none" stroke={TINT} strokeWidth="0.9" opacity="0.35" transform="translate(0 1.4)" />
       {PEARLS.map((pearl, index) => (
         <g key={index}>
-          <circle cx={pearl.x} cy={pearl.y + 1.4} r={pearl.r} fill={tint} opacity="0.3" />
+          <circle cx={pearl.x} cy={pearl.y + 1.4} r={pearl.r} fill={TINT} opacity="0.3" />
           <circle cx={pearl.x} cy={pearl.y} r={pearl.r} fill={`url(#${id}-pearl)`} />
         </g>
       ))}
@@ -177,17 +189,27 @@ function Spark({ size }: { size: number }) {
 }
 
 export default function InviteExperience({
-  envelopeEnabled, eventTitle, dateTime, venueName, monogram, caption, theme, font, music, veilImage, children,
+  envelopeEnabled, eventTitle, dateTime, videoSrc, videoPoster, accent, dark, venueName,
+  monogram, caption, theme, font, music, veilImage, children,
 }: InviteExperienceProps) {
   const [phase, setPhase] = useState<'sealed' | 'parting' | 'card' | 'open'>(envelopeEnabled ? 'sealed' : 'open');
   const [muted, setMuted] = useState(false);
   const [synth, setSynth] = useState(false);
+  const [videoBroken, setVideoBroken] = useState(false);
+  const [videoIssue, setVideoIssue] = useState<string | null>(null);
+  const [forceLace, setForceLace] = useState(false);
+  const [probedSrc, setProbedSrc] = useState<string | null>(null);
+  const [probeNote, setProbeNote] = useState<string | null>(null);
+  const [probeTick, setProbeTick] = useState(0);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const timers = useRef<number[]>([]);
   const startedRef = useRef(false);
   const ctxRef = useRef<AudioContext | null>(null);
   const synthTimer = useRef<number | null>(null);
+
+  const resolvedSrc = videoSrc || probedSrc;
+  const useVideo = Boolean(resolvedSrc) && !videoBroken && !forceLace;
 
   const later = useCallback((fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
@@ -281,16 +303,48 @@ export default function InviteExperience({
     setPhase('open');
   }, []);
 
+  const videoFailed = useCallback((reason: string) => {
+    setVideoBroken(true);
+    setVideoIssue(reason);
+    setPhase('sealed');
+  }, []);
+
+  const videoDone = useCallback(() => {
+    later(() => setPhase('open'), 200);
+  }, [later]);
+
   const open = useCallback(() => {
     if (phase !== 'sealed') return;
     unlock();
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduce) { setPhase('open'); return; }
+    if (useVideo) { setPhase('parting'); return; }
     setPhase('parting');
     rustle();
     later(() => setPhase('card'), 1050);
     later(() => setPhase('open'), 5200);
-  }, [phase, unlock, rustle, later]);
+  }, [phase, unlock, useVideo, rustle, later]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setForceLace(new URLSearchParams(window.location.search).get('video') === '0');
+  }, []);
+
+  useEffect(() => {
+    if (videoSrc || !envelopeEnabled) return;
+    let alive = true;
+    const candidates = ['/video/envelope.mp4', '/video/envelope.webm', '/video/envelope.m4v', '/video/envelope.mov'];
+    (async () => {
+      for (const url of candidates) {
+        try {
+          const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+          if (res.ok) { if (alive) { setProbedSrc(url); setProbeNote(null); } return; }
+        } catch { /* следующий */ }
+      }
+      if (alive) setProbeNote('Ролик не найден. Положи файл: apps/web/public/video/envelope.mp4');
+    })();
+    return () => { alive = false; };
+  }, [videoSrc, envelopeEnabled, probeTick]);
 
   useEffect(() => {
     if (phase === 'open') return;
@@ -304,7 +358,10 @@ export default function InviteExperience({
     const onFirst = () => unlock();
     window.addEventListener('pointerdown', onFirst, { once: true });
     window.addEventListener('keydown', onFirst, { once: true });
-    return () => { window.removeEventListener('pointerdown', onFirst); window.removeEventListener('keydown', onFirst); };
+    return () => {
+      window.removeEventListener('pointerdown', onFirst);
+      window.removeEventListener('keydown', onFirst);
+    };
   }, [envelopeEnabled, music.enabled, unlock]);
 
   useEffect(() => {
@@ -327,7 +384,6 @@ export default function InviteExperience({
 
   const parted = phase !== 'sealed';
   const showEnvelope = phase === 'sealed' || phase === 'parting';
-  const tint = '#c9a9a0';
   const dateText = formatEventDate(dateTime);
   const timeText = formatEventTime(dateTime);
 
@@ -336,48 +392,99 @@ export default function InviteExperience({
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
 
       {music.enabled && music.url ? (
-        <audio ref={audioRef} src={music.url} loop preload="auto" onError={() => { if (startedRef.current && !muted) startSynth(); }} />
+        <audio ref={audioRef} src={music.url} loop preload="auto"
+          onError={() => { if (startedRef.current && !muted) startSynth(); }} />
       ) : null}
 
       {music.enabled ? (
-        <button
-          type="button"
-          onClick={toggleSound}
-          aria-pressed={!muted}
+        <button type="button" onClick={toggleSound} aria-pressed={!muted}
           aria-label={muted ? 'Включить звук' : 'Выключить звук'}
-          className="fixed bottom-5 right-5 z-[60] flex h-12 w-12 items-center justify-center rounded-full border border-white/50 bg-white/80 text-lg shadow-xl backdrop-blur-md transition hover:scale-105 active:scale-95"
-        >
+          className="fixed bottom-5 right-5 z-[60] flex h-12 w-12 items-center justify-center rounded-full border border-white/50 bg-white/80 text-lg shadow-xl backdrop-blur-md transition hover:scale-105 active:scale-95">
           <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span>
           <span className="sr-only">{synth ? 'Мелодия' : 'Музыка'}</span>
         </button>
       ) : null}
 
       {phase === 'parting' || phase === 'card' ? (
-        <button
-          type="button"
-          onClick={finish}
-          className="fixed left-4 top-4 z-[60] rounded-full border border-white/50 bg-white/80 px-3.5 py-2 text-[11px] font-bold text-stone-700 shadow-lg backdrop-blur-md transition active:scale-95"
-        >
+        <button type="button" onClick={finish}
+          className="fixed left-4 top-4 z-[60] rounded-full border border-white/50 bg-white/80 px-3.5 py-2 text-[11px] font-bold text-stone-700 shadow-lg backdrop-blur-md transition active:scale-95">
           Пропустить →
         </button>
       ) : null}
 
-      {children}
+      <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
+        <div className={`absolute inset-0 ${theme.page}`} />
+        <div className="zovi-paper-drift absolute -inset-[12%] opacity-70" style={{ backgroundImage: veilImage || 'none' }} />
+        <div className="absolute inset-0 bg-black/45" />
+      </div>
 
-      {showEnvelope ? (
+      <div className="relative mx-auto w-full max-w-[480px]">
+        <div className="pointer-events-none fixed inset-y-0 left-1/2 z-0 w-full max-w-[480px] -translate-x-1/2" aria-hidden="true">
+          <div className={`absolute inset-0 ${theme.page} shadow-[0_0_90px_rgba(25,12,8,.6)]`} />
+          <LaceFrame accent={accent ?? '#c9a9a0'} dark={Boolean(dark)} />
+        </div>
+        <div className="relative z-10 min-h-[100dvh] px-6 sm:px-10">
+          {children}
+        </div>
+      </div>
+
+      {phase === 'sealed' && videoIssue && videoSrc ? (
+        <div className="fixed bottom-5 left-4 z-[60] max-w-[250px] rounded-2xl border border-amber-300 bg-amber-50/95 px-3 py-2 shadow-lg backdrop-blur">
+          <p className="text-[11px] font-bold leading-snug text-amber-800">{videoIssue}</p>
+          <p className="mt-0.5 text-[10px] text-amber-700">Показан кружевной конверт.</p>
+          <a href={videoSrc} target="_blank" rel="noopener noreferrer"
+            className="mt-1 inline-block rounded-full bg-amber-600 px-2.5 py-1 text-[10px] font-bold text-white">
+            Открыть файл ↗
+          </a>
+        </div>
+      ) : null}
+
+      {phase === 'sealed' && !useVideo && (probeNote || videoIssue) ? (
+        <div className="fixed bottom-5 left-4 z-[60] max-w-[260px] rounded-2xl border border-amber-300 bg-amber-50/95 px-3 py-2 shadow-lg backdrop-blur">
+          <p className="text-[11px] font-bold leading-snug text-amber-800">{videoIssue || probeNote}</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => { setVideoBroken(false); setVideoIssue(null); setProbeTick((v) => v + 1); }}
+              className="rounded-full bg-amber-600 px-2.5 py-1 text-[10px] font-bold text-white transition active:scale-95">
+              Проверить снова
+            </button>
+            {resolvedSrc ? (
+              <a href={resolvedSrc} target="_blank" rel="noopener noreferrer"
+                className="rounded-full border border-amber-400 px-2.5 py-1 text-[10px] font-bold text-amber-800">
+                Открыть файл ↗
+              </a>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {showEnvelope && useVideo ? (
+        <VideoEnvelope
+          src={resolvedSrc as string}
+          poster={videoPoster}
+          caption={caption}
+          playing={phase === 'parting'}
+          muted={muted || music.enabled}
+          onTap={open}
+          onEnded={videoDone}
+          onError={videoFailed}
+        />
+      ) : null}
+
+      {showEnvelope && !useVideo ? (
         <div role="dialog" aria-modal="true" aria-label="Откройте приглашение"
           className="zovi-lc-fade fixed inset-0 z-50 overflow-hidden"
-          style={{ background: 'linear-gradient(170deg,#fdf6f2 0%,#f6e7e0 55%,#eed9d1 100%)', opacity: phase === 'parting' ? 0.999 : 1 }}>
+          style={{ background: 'linear-gradient(170deg,#fdf6f2 0%,#f6e7e0 55%,#eed9d1 100%)' }}>
           <div className="relative mx-auto h-full w-full max-w-[520px]">
             <div className="absolute inset-0"
               style={{ background: 'repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.95) 0deg 1.6deg, rgba(226,205,196,.55) 1.6deg 3.4deg)' }} />
-            <div className="absolute inset-0" style={{ background: 'radial-gradient(circle at 50% 50%, rgba(255,255,255,.7) 0%, rgba(255,255,255,0) 42%, rgba(150,110,100,.18) 100%)' }} />
+            <div className="absolute inset-0"
+              style={{ background: 'radial-gradient(circle at 50% 50%, rgba(255,255,255,.7) 0%, rgba(255,255,255,0) 42%, rgba(150,110,100,.18) 100%)' }} />
 
             <div className="zovi-lc-panel absolute inset-x-0 top-0 h-[52%]" style={{ transform: parted ? 'translateY(-104%)' : 'none' }}>
-              <LacePanel id="zovi-top" path={TOP_PATH} tint={tint} />
+              <LacePanel id="zovi-top" path={TOP_PATH} />
             </div>
             <div className="zovi-lc-panel absolute inset-x-0 bottom-0 h-[52%]" style={{ transform: parted ? 'translateY(104%)' : 'none' }}>
-              <LacePanel id="zovi-bottom" path={BOTTOM_PATH} tint={tint} />
+              <LacePanel id="zovi-bottom" path={BOTTOM_PATH} />
             </div>
 
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -391,13 +498,8 @@ export default function InviteExperience({
               </span>
             ))}
 
-            <button
-              type="button"
-              onClick={open}
-              autoFocus
-              aria-label="Открыть конверт с приглашением"
-              className="zovi-lc-btn absolute inset-0 h-full w-full cursor-pointer border-0 bg-transparent"
-            />
+            <button type="button" onClick={open} autoFocus aria-label="Открыть конверт с приглашением"
+              className="zovi-lc-btn absolute inset-0 h-full w-full cursor-pointer border-0 bg-transparent" />
 
             <div className="zovi-lc-seal pointer-events-none absolute left-1/2 top-1/2"
               style={{ transform: parted ? 'translate(-50%,-320%) scale(.86)' : 'translate(-50%,-50%)', opacity: parted ? 0 : 1 }}>
@@ -413,14 +515,14 @@ export default function InviteExperience({
                   </defs>
                   <ellipse cx="75" cy="95" rx="62" ry="80" fill="url(#zovi-seal-wax)" />
                   <ellipse cx="75" cy="95" rx="62" ry="80" fill="none" stroke="#ffffff" strokeWidth="2.5" opacity="0.9" />
-                  <ellipse cx="75" cy="95" rx="52" ry="70" fill="none" stroke={tint} strokeWidth="1.2" opacity="0.55" />
-                  <g stroke={tint} strokeWidth="1.6" fill="none" strokeLinecap="round" opacity="0.85">
+                  <ellipse cx="75" cy="95" rx="52" ry="70" fill="none" stroke={TINT} strokeWidth="1.2" opacity="0.55" />
+                  <g stroke={TINT} strokeWidth="1.6" fill="none" strokeLinecap="round" opacity="0.85">
                     <path d="M52 44 Q75 32 98 44" />
                     <path d="M58 40 l-4 -6 M68 36 l-2 -7 M82 36 l2 -7 M92 40 l4 -6" />
                     <path d="M52 146 Q75 158 98 146" />
                     <path d="M58 150 l-4 6 M68 154 l-2 7 M82 154 l2 7 M92 150 l4 6" />
                   </g>
-                  <text x="75" y="108" textAnchor="middle" fill={tint} style={{ fontFamily: SCRIPT, fontSize: 46 }}>{monogram}</text>
+                  <text x="75" y="108" textAnchor="middle" fill={TINT} style={{ fontFamily: SCRIPT, fontSize: 46 }}>{monogram}</text>
                 </svg>
               </div>
             </div>
@@ -440,10 +542,10 @@ export default function InviteExperience({
           <div className="absolute inset-0 opacity-40" style={{ backgroundImage: veilImage || 'none' }} aria-hidden="true" />
           <div className="relative mx-auto flex h-full w-full max-w-[520px] items-center justify-center px-4">
             <svg viewBox="0 0 400 720" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-              <LaceDefs id="zovi-frame" tint={tint} />
-              <path d={`${FRAME_OUT} ${FRAME_IN}`} fillRule="evenodd" fill={`url(#zovi-frame-net)`} />
-              <path d={`${FRAME_OUT} ${FRAME_IN}`} fillRule="evenodd" fill={`url(#zovi-frame-shade)`} transform="translate(1.6 2)" />
-              <path d={`${FRAME_OUT} ${FRAME_IN}`} fillRule="evenodd" fill={`url(#zovi-frame-lace)`} />
+              <LaceDefs id="zovi-frame" />
+              <path d={`${FRAME_OUT} ${FRAME_IN}`} fillRule="evenodd" fill="url(#zovi-frame-net)" />
+              <path d={`${FRAME_OUT} ${FRAME_IN}`} fillRule="evenodd" fill="url(#zovi-frame-shade)" transform="translate(1.6 2)" />
+              <path d={`${FRAME_OUT} ${FRAME_IN}`} fillRule="evenodd" fill="url(#zovi-frame-lace)" />
               <path d={FRAME_OUT} fill="none" stroke="#ffffff" strokeWidth="2.4" opacity="0.95" />
               <path d={FRAME_IN} fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.9" />
               {PEARLS.slice(0, 8).map((pearl, index) => (

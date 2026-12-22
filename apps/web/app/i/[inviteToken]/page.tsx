@@ -1,4 +1,6 @@
 import type { Metadata, ResolvingMetadata } from 'next';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { ReactNode } from 'react';
 import {
   SectionDivider,
@@ -228,6 +230,32 @@ function textList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item) => nonEmptyString(item)) : [];
 }
 
+
+/** Сервер сам смотрит папку public/video: путь детерминирован, без клиентских проб. */
+function findEnvelopeVideo(): { src: string | null; poster: string | null; files: string[] } {
+  const roots = [
+    path.join(process.cwd(), 'public', 'video'),
+    path.join(process.cwd(), 'apps', 'web', 'public', 'video'),
+  ];
+  for (const dir of roots) {
+    let files: string[] = [];
+    try { files = fs.readdirSync(dir); } catch { continue; }
+    const videos = files.filter((f) => /\.(mp4|webm|m4v|mov)$/i.test(f));
+    if (videos.length === 0) continue;
+    const pick =
+      videos.find((f) => /^envelope\./i.test(f)) ??
+      videos.find((f) => /\.mp4$/i.test(f)) ??
+      videos[0];
+    const poster = files.find((f) => /^envelope-poster\./i.test(f)) ?? null;
+    return {
+      src: encodeURI(`/video/${pick}`),
+      poster: poster ? encodeURI(`/video/${poster}`) : null,
+      files,
+    };
+  }
+  return { src: null, poster: null, files: [] };
+}
+
 export default async function InvitePage({ params }: Props) {
   const { inviteToken } = await params;
   const cleanToken = inviteToken.split(/[^a-zA-Z0-9]/)[0];
@@ -244,6 +272,7 @@ export default async function InvitePage({ params }: Props) {
   }
 
   const { event, guests } = data;
+  const envelopeVideo = findEnvelopeVideo();
   const palette = resolvePalette(event.templateId);
   const theme = palette.tokens;
   const font = resolveFont(event.fontFamily);
@@ -336,7 +365,12 @@ export default async function InvitePage({ params }: Props) {
         return (
           <CalendarCard
             dateTime={event.dateTime}
-            eventTitle={event.title}
+            videoSrc={envelopeVideo.src}
+        videoPoster={envelopeVideo.poster}
+        accent={palette.scroll[2]}
+        dark={palette.dark}
+        eventTitle={event.title}
+        venueName={venueName}
             place={venueAddress || venueName}
             theme={theme}
             font={font}
@@ -439,7 +473,7 @@ export default async function InvitePage({ params }: Props) {
   const delay = () => ({ animationDelay: `${Math.min(step++, 7) * 90}ms` });
 
   return (
-    <main className={`relative min-h-[100dvh] font-sans ${theme.page}`}>
+    <main data-envelope-video={envelopeVideo.src ?? 'none'} data-video-files={envelopeVideo.files.join('|') || 'empty'} className={`relative min-h-[100dvh] font-sans ${theme.page}`}>
       <style dangerouslySetInnerHTML={{ __html: palette.css }} />
       <div
         className="pointer-events-none fixed inset-0 z-0"
