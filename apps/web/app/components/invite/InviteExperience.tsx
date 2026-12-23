@@ -6,10 +6,11 @@ import type { ThemeTokens } from '../../lib/invite-ui';
 import LaceFrame from './LaceFrame';
 
 /**
- * Начальный экран — тиснёный конверт из плотной айвори-бумаги: четыре
- * фестончатые створки сходятся к центру, по ним барочный акантовый рельеф.
- * Рельеф собран тремя проходами (тень, тело, блик), поэтому читается объём.
- * По тапу полотно рассыпается в пыль, приглашение проявляется одновременно.
+ * Обложка — фотография тиснёного конверта с настоящей сургучной печатью.
+ * Цвет инициалов выбирается по замеренной яркости центра печати, кегль —
+ * измерением реального шрифта. Печать и текст рисуются в снимок теми же
+ * размерами и координатами, поэтому осколки совпадают с экраном.
+ * Подгонка без правки кода: ?seal=210&sdx=0&sdy=-2&sf=1.
  */
 export interface InviteMusic {
   enabled: boolean;
@@ -37,9 +38,24 @@ export interface InviteExperienceProps {
   children: ReactNode;
 }
 
+const PHOTO_SRC = '/images/envelope.jpg';
+const STAMP_SRC = '/images/stamp.png';
+const DEFAULT_ZOOM = 1;
+const DEFAULT_SEAL_W = 312;
 const RELIEF_SHADOW = '#a8927f';
-const RELIEF_BODY = '#f6ece1';
-const INK = '#9c7f6d';
+const RELIEF_BODY = '#f7efe5';
+const INK_DARK = '#8d6f5d';
+const INK_LIGHT = '#f8e7c6';
+const GOLD = '#c9a86f';
+
+const SEAL_W = 168;
+const SEAL_H = 214;
+const MEDAL_CX = 84;
+const MEDAL_CY = 126;
+const MEDAL_RX = 72;
+const MEDAL_RY = 82;
+const CAPTION_SIZE = 32;
+const CAPTION_BOTTOM = 52;
 
 function arcs(points: number[][], sweep: number): string {
   let d = '';
@@ -68,39 +84,26 @@ const HALF_ORNAMENT = `
   <path d="M8,44 C38,52 60,74 58,100 C56,122 38,134 22,128 C8,122 6,108 14,100 C20,94 30,96 32,102"/>
   <path d="M26,-62 C40,-70 54,-66 60,-54 C64,-46 60,-38 52,-38"/>
   <path d="M82,-2 C96,-8 108,-2 110,10 C112,20 104,28 96,26"/>
-  <path d="M58,100 C72,104 82,116 80,128"/>
   <path d="M34,-96 C46,-104 58,-100 60,-90 C50,-84 38,-86 34,-96 Z"/>
   <path d="M64,20 C78,14 90,20 90,30 C78,36 66,32 64,20 Z"/>
-  <path d="M18,86 C30,80 42,86 42,96 C30,102 18,98 18,86 Z"/>
-  <path d="M12,-8 C24,-14 34,-10 36,-2 C26,4 16,2 12,-8 Z"/>
-  <path d="M96,-40 C106,-46 116,-42 118,-34 C108,-28 98,-30 96,-40 Z"/>
-  <circle cx="100" cy="-30" r="2"/>
-  <circle cx="70" cy="-70" r="1.6"/>
-  <circle cx="14" cy="120" r="1.8"/>
-  <circle cx="96" cy="60" r="1.6"/>
-  <circle cx="40" cy="-110" r="1.4"/>
+  <circle cx="100" cy="-30" r="2"/><circle cx="70" cy="-70" r="1.6"/>
 `;
 
 const CENTER_ORNAMENT = `
   <path d="M0,-142 C10,-116 12,-88 4,-62 C1,-52 -1,-52 -4,-62 C-12,-88 -10,-116 0,-142 Z"/>
   <path d="M0,52 C8,74 8,100 0,124 C-8,100 -8,74 0,52 Z"/>
-  <path d="M0,-34 C9,-26 9,-14 0,-6 C-9,-14 -9,-26 0,-34 Z"/>
   <circle cx="0" cy="18" r="9"/>
-  <circle cx="0" cy="18" r="3.4"/>
-  <path d="M-16,-4 C-8,4 8,4 16,-4"/>
-  <path d="M-14,40 C-6,48 6,48 14,40"/>
 `;
 
 function relief(transform: string, opacity = 1): string {
-  return `
-    <g transform="${transform}" opacity="${opacity}">
-      <use href="#orn" fill="none" stroke="${RELIEF_SHADOW}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.5" transform="translate(2.2 2.8)" filter="url(#soft)"/>
-      <use href="#orn" fill="none" stroke="${RELIEF_BODY}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-      <use href="#orn" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.98" transform="translate(-1.5 -1.9)" filter="url(#crisp)"/>
-    </g>`;
+  return `<g transform="${transform}" opacity="${opacity}">
+    <use href="#orn" fill="none" stroke="${RELIEF_SHADOW}" stroke-width="4.6" stroke-linecap="round" opacity="0.5" transform="translate(2.2 2.8)" filter="url(#soft)"/>
+    <use href="#orn" fill="none" stroke="${RELIEF_BODY}" stroke-width="3.4" stroke-linecap="round"/>
+    <use href="#orn" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity="0.98" transform="translate(-1.5 -1.9)" filter="url(#crisp)"/>
+  </g>`;
 }
 
-function coverSvg(): string {
+function fallbackSvg(): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="780" viewBox="0 0 400 780" preserveAspectRatio="none">
   <defs>
     <linearGradient id="paperBase" x1="0.1" y1="0" x2="0.8" y2="1">
@@ -108,12 +111,6 @@ function coverSvg(): string {
     </linearGradient>
     <linearGradient id="flapA" x1="0.2" y1="0" x2="0.7" y2="1">
       <stop offset="0%" stop-color="#fdf7ef"/><stop offset="55%" stop-color="#f7ece0"/><stop offset="100%" stop-color="#efe1d2"/>
-    </linearGradient>
-    <linearGradient id="flapB" x1="0.8" y1="1" x2="0.3" y2="0">
-      <stop offset="0%" stop-color="#fdf7ef"/><stop offset="55%" stop-color="#f6ebdf"/><stop offset="100%" stop-color="#eee0d1"/>
-    </linearGradient>
-    <linearGradient id="flapC" x1="0" y1="0.2" x2="1" y2="0.8">
-      <stop offset="0%" stop-color="#fbf4ea"/><stop offset="60%" stop-color="#f4e8db"/><stop offset="100%" stop-color="#ecdccc"/>
     </linearGradient>
     <radialGradient id="centerGlow" cx="50%" cy="50%" r="55%">
       <stop offset="0%" stop-color="#fffaf2" stop-opacity="0.95"/><stop offset="100%" stop-color="#fffaf2" stop-opacity="0"/>
@@ -134,62 +131,91 @@ function coverSvg(): string {
     <clipPath id="clipLeft"><path d="${LEFT_FLAP}"/></clipPath>
     <clipPath id="clipRight"><path d="${RIGHT_FLAP}"/></clipPath>
   </defs>
-
   <rect width="400" height="780" fill="url(#paperBase)"/>
   <rect width="400" height="780" fill="url(#centerGlow)"/>
-
-  <g filter="url(#flapShadow)"><path d="${LEFT_FLAP}" fill="url(#flapC)"/></g>
-  <g clip-path="url(#clipLeft)">
-    ${relief('translate(70 252) scale(0.6)')}
-    ${relief('translate(70 528) scale(0.6) rotate(180)')}
-    ${relief('translate(30 390) scale(0.42)', 0.85)}
-  </g>
-  <path d="${LEFT_FLAP}" fill="none" stroke="#fffdf8" stroke-width="2.2" opacity="0.9"/>
-
-  <g filter="url(#flapShadow)"><path d="${RIGHT_FLAP}" fill="url(#flapC)"/></g>
-  <g clip-path="url(#clipRight)">
-    ${relief('translate(330 252) scale(0.6)')}
-    ${relief('translate(330 528) scale(0.6) rotate(180)')}
-    ${relief('translate(370 390) scale(0.42)', 0.85)}
-  </g>
-  <path d="${RIGHT_FLAP}" fill="none" stroke="#fffdf8" stroke-width="2.2" opacity="0.9"/>
-
+  <g filter="url(#flapShadow)"><path d="${LEFT_FLAP}" fill="url(#flapA)"/></g>
+  <g clip-path="url(#clipLeft)">${relief('translate(70 252) scale(0.6)')}${relief('translate(70 528) scale(0.6) rotate(180)')}</g>
+  <g filter="url(#flapShadow)"><path d="${RIGHT_FLAP}" fill="url(#flapA)"/></g>
+  <g clip-path="url(#clipRight)">${relief('translate(330 252) scale(0.6)')}${relief('translate(330 528) scale(0.6) rotate(180)')}</g>
   <g filter="url(#flapShadow)"><path d="${TOP_FLAP}" fill="url(#flapA)"/></g>
-  <g clip-path="url(#clipTop)">
-    ${relief('translate(200 150) scale(1.02)')}
-    ${relief('translate(58 62) scale(0.5)', 0.9)}
-    ${relief('translate(342 62) scale(0.5)', 0.9)}
-  </g>
-  <path d="${TOP_FLAP}" fill="none" stroke="#fffdf8" stroke-width="2.4" opacity="0.95"/>
-
-  <g filter="url(#flapShadow)"><path d="${BOTTOM_FLAP}" fill="url(#flapB)"/></g>
-  <g clip-path="url(#clipBottom)">
-    ${relief('translate(200 630) scale(1.02) rotate(180)')}
-    ${relief('translate(58 718) scale(0.5) rotate(180)', 0.9)}
-    ${relief('translate(342 718) scale(0.5) rotate(180)', 0.9)}
-  </g>
-  <path d="${BOTTOM_FLAP}" fill="none" stroke="#fffdf8" stroke-width="2.4" opacity="0.95"/>
-
+  <g clip-path="url(#clipTop)">${relief('translate(200 150) scale(1.02)')}${relief('translate(58 62) scale(0.5)', 0.9)}${relief('translate(342 62) scale(0.5)', 0.9)}</g>
+  <g filter="url(#flapShadow)"><path d="${BOTTOM_FLAP}" fill="url(#flapA)"/></g>
+  <g clip-path="url(#clipBottom)">${relief('translate(200 630) scale(1.02) rotate(180)')}${relief('translate(58 718) scale(0.5) rotate(180)', 0.9)}${relief('translate(342 718) scale(0.5) rotate(180)', 0.9)}</g>
   <rect width="400" height="780" filter="url(#grain)" opacity="0.13"/>
-  <rect width="400" height="780" fill="url(#centerGlow)" opacity="0.35"/>
 </svg>`;
 }
 
-const COVER_DATA = `data:image/svg+xml,${encodeURIComponent(coverSvg())}`;
-const COVER_URL = `url("${COVER_DATA}")`;
+const FALLBACK_DATA = `data:image/svg+xml,${encodeURIComponent(fallbackSvg())}`;
+
+function royalSealSvg(): string {
+  const beads = Array.from({ length: 44 }, (_, i) => {
+    const a = (Math.PI * 2 * i) / 44 - Math.PI / 2;
+    const x = MEDAL_CX + Math.cos(a) * (MEDAL_RX - 9);
+    const y = MEDAL_CY + Math.sin(a) * (MEDAL_RY - 9);
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.1"/>`;
+  }).join('');
+
+  const leaf = (x: number, y: number, rot: number) =>
+    `<path d="M${x},${y} q7,-6 13,-2 q-6,7 -13,2 Z" transform="rotate(${rot} ${x} ${y})"/>`;
+
+  const laurelHalf = `
+    <path d="M${MEDAL_CX - 52},${MEDAL_CY + 44} C${MEDAL_CX - 66},${MEDAL_CY + 18} ${MEDAL_CX - 66},${MEDAL_CY - 18} ${MEDAL_CX - 50},${MEDAL_CY - 44}" fill="none"/>
+    ${leaf(MEDAL_CX - 60, MEDAL_CY + 34, -35)}${leaf(MEDAL_CX - 65, MEDAL_CY + 16, -18)}
+    ${leaf(MEDAL_CX - 66, MEDAL_CY - 4, 0)}${leaf(MEDAL_CX - 63, MEDAL_CY - 24, 18)}
+    ${leaf(MEDAL_CX - 56, MEDAL_CY - 42, 36)}
+  `;
+
+  const crown = `
+    <path d="M42,44 L50,20 L66,36 L84,8 L102,36 L118,20 L126,44 Z"/>
+    <rect x="40" y="44" width="88" height="12" rx="5"/>
+    <circle cx="50" cy="18" r="4"/><circle cx="84" cy="6" r="4.6"/><circle cx="118" cy="18" r="4"/>
+    <path d="M62,50 l4,-5 l4,5 l-4,5 Z"/><path d="M80,50 l4,-5 l4,5 l-4,5 Z"/><path d="M98,50 l4,-5 l4,5 l-4,5 Z"/>
+  `;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SEAL_W}" height="${SEAL_H}" viewBox="0 0 ${SEAL_W} ${SEAL_H}">
+  <defs>
+    <radialGradient id="wax" cx="32%" cy="24%" r="80%">
+      <stop offset="0%" stop-color="#fffefa"/><stop offset="55%" stop-color="#f8f0e6"/><stop offset="100%" stop-color="#e6d4c3"/>
+    </radialGradient>
+    <linearGradient id="crownGold" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#fdf6e8"/><stop offset="55%" stop-color="#f0e2cb"/><stop offset="100%" stop-color="#dcc7a4"/>
+    </linearGradient>
+    <filter id="sSoft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.5"/></filter>
+    <filter id="sCrisp" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="0.5"/></filter>
+    <filter id="sCast" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#93796a" flood-opacity="0.42"/>
+    </filter>
+    <g id="laurel">${laurelHalf}</g><g id="crown">${crown}</g><g id="beads">${beads}</g>
+  </defs>
+  <g filter="url(#sCast)"><ellipse cx="${MEDAL_CX}" cy="${MEDAL_CY}" rx="${MEDAL_RX}" ry="${MEDAL_RY}" fill="url(#wax)"/></g>
+  <ellipse cx="${MEDAL_CX}" cy="${MEDAL_CY}" rx="${MEDAL_RX}" ry="${MEDAL_RY}" fill="none" stroke="#ffffff" stroke-width="2.6" opacity="0.95"/>
+  <ellipse cx="${MEDAL_CX}" cy="${MEDAL_CY}" rx="${MEDAL_RX - 17}" ry="${MEDAL_RY - 17}" fill="none" stroke="${RELIEF_SHADOW}" stroke-width="1" opacity="0.42"/>
+  <use href="#beads" fill="${RELIEF_SHADOW}" opacity="0.45" transform="translate(1.4 1.8)" filter="url(#sSoft)"/>
+  <use href="#beads" fill="#fffdf8"/>
+  <g stroke-linecap="round">
+    <use href="#laurel" fill="${RELIEF_SHADOW}" stroke="${RELIEF_SHADOW}" stroke-width="3" opacity="0.45" transform="translate(1.6 2)" filter="url(#sSoft)"/>
+    <use href="#laurel" fill="${RELIEF_BODY}" stroke="${RELIEF_BODY}" stroke-width="2.2"/>
+    <use href="#laurel" fill="#ffffff" stroke="#ffffff" stroke-width="1.3" opacity="0.95" transform="translate(-1.1 -1.4)" filter="url(#sCrisp)"/>
+    <g transform="translate(${SEAL_W} 0) scale(-1 1)">
+      <use href="#laurel" fill="${RELIEF_SHADOW}" stroke="${RELIEF_SHADOW}" stroke-width="3" opacity="0.45" transform="translate(1.6 2)" filter="url(#sSoft)"/>
+      <use href="#laurel" fill="${RELIEF_BODY}" stroke="${RELIEF_BODY}" stroke-width="2.2"/>
+      <use href="#laurel" fill="#ffffff" stroke="#ffffff" stroke-width="1.3" opacity="0.95" transform="translate(-1.1 -1.4)" filter="url(#sCrisp)"/>
+    </g>
+  </g>
+  <g filter="url(#sCast)"><use href="#crown" fill="url(#crownGold)"/></g>
+  <g stroke-linecap="round">
+    <use href="#crown" fill="none" stroke="${RELIEF_SHADOW}" stroke-width="2.6" opacity="0.5" transform="translate(1.5 2)" filter="url(#sSoft)"/>
+    <use href="#crown" fill="none" stroke="${GOLD}" stroke-width="1.2" opacity="0.55"/>
+    <use href="#crown" fill="none" stroke="#ffffff" stroke-width="1.6" opacity="0.95" transform="translate(-1.2 -1.5)" filter="url(#sCrisp)"/>
+  </g>
+</svg>`;
+}
+
+const ROYAL_DATA = `data:image/svg+xml,${encodeURIComponent(royalSealSvg())}`;
 
 interface Dust {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  delay: number;
-  seed: number;
-  turb: number;
-  r: number;
-  g: number;
-  b: number;
+  x: number; y: number; vx: number; vy: number; size: number;
+  delay: number; seed: number; turb: number; r: number; g: number; b: number;
 }
 
 const CSS = `
@@ -200,25 +226,27 @@ const CSS = `
   html::-webkit-scrollbar-thumb:hover { background: #b08d84; background-clip: content-box; }
   @keyframes zovi-paper-drift { 0% { transform: translate3d(-3%,-2%,0) scale(1.05); } 50% { transform: translate3d(3%,2%,0) scale(1.12); } 100% { transform: translate3d(-3%,-2%,0) scale(1.05); } }
   .zovi-paper-drift { animation: zovi-paper-drift 22s ease-in-out infinite; }
-  @keyframes zovi-du-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.035); } }
-  .zovi-du-breathe { animation: zovi-du-breathe 4.6s ease-in-out infinite; }
+  @keyframes zovi-du-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+  .zovi-du-breathe { animation: zovi-du-breathe 5.4s ease-in-out infinite; }
+  @keyframes zovi-du-halo { 0%,100% { opacity: .28; transform: scale(1); } 50% { opacity: .55; transform: scale(1.09); } }
+  .zovi-du-halo { animation: zovi-du-halo 5.4s ease-in-out infinite; }
   @keyframes zovi-du-hint { 0%,100% { opacity: .45; transform: translateY(0); } 50% { opacity: 1; transform: translateY(5px); } }
   .zovi-du-hint { animation: zovi-du-hint 2.6s ease-in-out infinite; }
-  @keyframes zovi-du-sheen { 0% { transform: translateX(-130%) skewX(-15deg); opacity: 0; } 16% { opacity: .55; } 48% { opacity: 0; } 100% { transform: translateX(130%) skewX(-15deg); opacity: 0; } }
-  .zovi-du-sheen { animation: zovi-du-sheen 9s ease-in-out infinite; }
-  @keyframes zovi-du-twinkle { 0%,100% { opacity: .1; transform: scale(.7); } 50% { opacity: .8; transform: scale(1.2); } }
-  .zovi-du-spark { animation: zovi-du-twinkle 4.8s ease-in-out infinite; }
+  @keyframes zovi-du-sheen { 0% { transform: translateX(-140%) skewX(-14deg); opacity: 0; } 18% { opacity: .5; } 50% { opacity: 0; } 100% { transform: translateX(140%) skewX(-14deg); opacity: 0; } }
+  .zovi-du-sheen { animation: zovi-du-sheen 11s ease-in-out infinite; }
+  @keyframes zovi-du-twinkle { 0%,100% { opacity: .08; transform: scale(.7); } 50% { opacity: .7; transform: scale(1.2); } }
+  .zovi-du-spark { animation: zovi-du-twinkle 5s ease-in-out infinite; }
   .zovi-du-hit:focus-visible { outline: 3px solid rgba(160,120,110,.9); outline-offset: -8px; }
   @media (prefers-reduced-motion: reduce) {
-    .zovi-paper-drift, .zovi-du-breathe, .zovi-du-hint, .zovi-du-sheen, .zovi-du-spark { animation: none; }
+    .zovi-paper-drift, .zovi-du-breathe, .zovi-du-halo, .zovi-du-hint, .zovi-du-sheen, .zovi-du-spark { animation: none; }
   }
 `;
 
 const SPARKS = [
-  { left: '12%', top: '18%', size: 9, delay: 0 },
-  { left: '84%', top: '24%', size: 12, delay: 900 },
-  { left: '20%', top: '72%', size: 8, delay: 1800 },
-  { left: '78%', top: '68%', size: 11, delay: 2700 },
+  { left: '13%', top: '19%', size: 9, delay: 0 },
+  { left: '83%', top: '25%', size: 11, delay: 1100 },
+  { left: '21%', top: '71%', size: 8, delay: 2200 },
+  { left: '77%', top: '67%', size: 10, delay: 3300 },
 ];
 
 function Spark({ size }: { size: number }) {
@@ -236,18 +264,44 @@ function scriptFamily(): string {
   return root || body || 'cursive';
 }
 
+function readNumber(params: URLSearchParams, key: string, storeKey: string, fallback: number, min: number, max: number): number {
+  const fromUrl = Number(params.get(key));
+  if (Number.isFinite(fromUrl) && fromUrl !== 0) {
+    const clamped = Math.min(max, Math.max(min, fromUrl));
+    window.localStorage.setItem(storeKey, String(clamped));
+    return clamped;
+  }
+  const stored = Number(window.localStorage.getItem(storeKey));
+  if (Number.isFinite(stored) && stored !== 0) return Math.min(max, Math.max(min, stored));
+  return fallback;
+}
+
 export default function InviteExperience({
   envelopeEnabled, accent, dark, monogram, caption, theme, music, veilImage, children,
 }: InviteExperienceProps) {
   const [phase, setPhase] = useState<'sealed' | 'cloud' | 'open'>(envelopeEnabled ? 'sealed' : 'open');
   const [muted, setMuted] = useState(false);
   const [synth, setSynth] = useState(false);
+  const [photoReady, setPhotoReady] = useState(false);
+  const [stampReady, setStampReady] = useState(false);
+  const [stampRatio, setStampRatio] = useState(1);
+  const [inkLight, setInkLight] = useState(false);
+  const [zoom, setZoom] = useState(DEFAULT_ZOOM);
+  const [sealWidth, setSealWidth] = useState(DEFAULT_SEAL_W);
+  const [shiftX, setShiftX] = useState(0);
+  const [shiftY, setShiftY] = useState(0);
+  const [fontScale, setFontScale] = useState(1);
+  const [sealFont, setSealFont] = useState(76);
+  const [viewportW, setViewportW] = useState(1024);
 
   const coverRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const imageRef = useRef<HTMLImageElement | null>(null);
+  const photoRef = useRef<HTMLImageElement | null>(null);
+  const fallbackRef = useRef<HTMLImageElement | null>(null);
+  const stampRef = useRef<HTMLImageElement | null>(null);
+  const royalRef = useRef<HTMLImageElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const raf = useRef<number | null>(null);
   const timers = useRef<number[]>([]);
@@ -256,12 +310,105 @@ export default function InviteExperience({
   const synthTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => { imageRef.current = img; };
-    img.src = COVER_DATA;
-    return () => { img.onload = null; };
+    const params = new URLSearchParams(window.location.search);
+    setZoom(readNumber(params, 'zoom', 'zovi_cover_zoom', DEFAULT_ZOOM, 1, 1.8));
+    setSealWidth(readNumber(params, 'seal', 'zovi_seal_w2', DEFAULT_SEAL_W, 140, 460));
+    setShiftX(readNumber(params, 'sdx', 'zovi_seal_dx', 0, -60, 60));
+    setShiftY(readNumber(params, 'sdy', 'zovi_seal_dy', 0, -60, 60));
+    setFontScale(readNumber(params, 'sf', 'zovi_seal_sf', 1, 0.5, 1.6));
   }, []);
+
+  useEffect(() => {
+    const photo = new Image();
+    photo.decoding = 'async';
+    photo.onload = () => { photoRef.current = photo; setPhotoReady(true); };
+    photo.onerror = () => { photoRef.current = null; setPhotoReady(false); };
+    photo.src = PHOTO_SRC;
+
+    const fallback = new Image();
+    fallback.onload = () => { fallbackRef.current = fallback; };
+    fallback.src = FALLBACK_DATA;
+
+    const royal = new Image();
+    royal.onload = () => { royalRef.current = royal; };
+    royal.src = ROYAL_DATA;
+
+    const stamp = new Image();
+    stamp.decoding = 'async';
+    stamp.onload = () => {
+      stampRef.current = stamp;
+      setStampRatio(stamp.naturalHeight / Math.max(1, stamp.naturalWidth));
+      setStampReady(true);
+      try {
+        const probe = document.createElement('canvas');
+        probe.width = 20;
+        probe.height = 20;
+        const pctx = probe.getContext('2d', { willReadFrequently: true });
+        if (pctx) {
+          const sw = stamp.naturalWidth;
+          const sh = stamp.naturalHeight;
+          pctx.drawImage(stamp, sw * 0.32, sh * 0.32, sw * 0.36, sh * 0.36, 0, 0, 20, 20);
+          const data = pctx.getImageData(0, 0, 20, 20).data;
+          let sum = 0;
+          let count = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3] < 40) continue;
+            sum += (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255;
+            count += 1;
+          }
+          setInkLight(count > 0 && sum / count < 0.55);
+        }
+      } catch { setInkLight(true); }
+    };
+    stamp.onerror = () => { stampRef.current = null; setStampReady(false); };
+    stamp.src = STAMP_SRC;
+
+    return () => {
+      photo.onload = null; photo.onerror = null;
+      fallback.onload = null; royal.onload = null;
+      stamp.onload = null; stamp.onerror = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const measureViewport = () => setViewportW(window.innerWidth);
+    measureViewport();
+    window.addEventListener('resize', measureViewport);
+    window.addEventListener('orientationchange', measureViewport);
+    return () => {
+      window.removeEventListener('resize', measureViewport);
+      window.removeEventListener('orientationchange', measureViewport);
+    };
+  }, []);
+
+  const sealW = Math.min(sealWidth, Math.round(viewportW * 0.86));
+  const sealH = stampReady ? Math.round(sealW * stampRatio) : Math.round(sealW * (SEAL_H / SEAL_W));
+  const textTop = stampReady ? sealH / 2 : sealH * (MEDAL_CY / SEAL_H);
+  const shadowBlur = Math.round(sealW * 0.058);
+  const shadowDrop = Math.round(sealW * 0.032);
+
+  useEffect(() => {
+    let alive = true;
+    const fit = () => {
+      if (!alive) return;
+      const measure = document.createElement('canvas').getContext('2d');
+      if (!measure) return;
+      const family = scriptFamily();
+      const fieldW = sealW * (stampReady ? 0.5 : 0.62);
+      const fieldH = sealH * (stampReady ? 0.4 : 0.34);
+      let size = Math.min(fieldH, sealW * 0.46);
+      measure.font = `${size}px ${family}`;
+      while (size > 18 && measure.measureText(monogram).width > fieldW) {
+        size -= 2;
+        measure.font = `${size}px ${family}`;
+      }
+      setSealFont(Math.max(16, Math.round(size * fontScale)));
+    };
+    const fonts = (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts;
+    if (fonts?.ready) void fonts.ready.then(fit).catch(fit);
+    else fit();
+    return () => { alive = false; };
+  }, [monogram, sealW, sealH, stampReady, fontScale]);
 
   const context = useCallback((): AudioContext | null => {
     try {
@@ -361,16 +508,15 @@ export default function InviteExperience({
     unlock();
 
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const node = coverRef.current;
-    const rect = node?.getBoundingClientRect();
+    const rect = coverRef.current?.getBoundingClientRect();
     const width = Math.max(1, Math.round(rect?.width ?? window.innerWidth));
     const height = Math.max(1, Math.round(rect?.height ?? window.innerHeight));
     const left = rect?.left ?? 0;
     const top = rect?.top ?? 0;
-    const img = imageRef.current;
+    const img = photoRef.current ?? fallbackRef.current;
     const canvas = canvasRef.current;
 
-    if (reduce || !img || !canvas) { setPhase('open'); return; }
+    if (reduce || !img || !img.naturalWidth || !canvas) { setPhase('open'); return; }
 
     const compact = width < 480;
     const target = compact ? 15000 : 30000;
@@ -384,38 +530,54 @@ export default function InviteExperience({
     const octx = off.getContext('2d', { willReadFrequently: true });
     if (!octx) { setPhase('open'); return; }
 
-    octx.drawImage(img, 0, 0, sw, sh);
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+    const scaleFit = Math.max(width / iw, height / ih) * zoom;
+    const sx = (iw * scaleFit - width) / (2 * scaleFit);
+    const sy = (ih * scaleFit - height) / (2 * scaleFit);
 
-    const scale = sw / width;
+    octx.fillStyle = '#f2e5d8';
+    octx.fillRect(0, 0, sw, sh);
+    try {
+      octx.drawImage(img, sx, sy, width / scaleFit, height / scaleFit, 0, 0, sw, sh);
+    } catch { setPhase('open'); return; }
+
+    const k = sw / width;
     const family = scriptFamily();
     const cx = sw / 2;
     const cy = sh / 2;
-    const sealW = 100 * scale;
-    const sealH = 126 * scale;
+    const sW = sealW * k;
+    const sH = sealH * k;
+    const sX = cx - sW / 2;
+    const sY = cy - sH / 2;
 
-    const wax = octx.createRadialGradient(cx - sealW * 0.18, cy - sealH * 0.24, sealW * 0.04, cx, cy, sealW * 0.74);
-    wax.addColorStop(0, '#fffdf8');
-    wax.addColorStop(0.6, '#f6ece1');
-    wax.addColorStop(1, '#e6d5c5');
-    octx.beginPath();
-    octx.ellipse(cx, cy, sealW / 2, sealH / 2, 0, 0, Math.PI * 2);
-    octx.fillStyle = wax;
-    octx.fill();
-    octx.lineWidth = Math.max(1, 2.2 * scale);
-    octx.strokeStyle = 'rgba(255,255,255,0.95)';
-    octx.stroke();
-    octx.beginPath();
-    octx.ellipse(cx, cy, sealW * 0.4, sealH * 0.4, 0, 0, Math.PI * 2);
-    octx.lineWidth = Math.max(0.6, 1.1 * scale);
-    octx.strokeStyle = 'rgba(168,146,127,0.7)';
-    octx.stroke();
-    octx.fillStyle = INK;
+    const stampImg = stampRef.current;
+    const royalImg = royalRef.current;
+    octx.save();
+    octx.shadowColor = 'rgba(120,92,72,0.42)';
+    octx.shadowBlur = shadowBlur * k;
+    octx.shadowOffsetY = shadowDrop * k;
+    if (stampImg && stampImg.naturalWidth) {
+      octx.drawImage(stampImg, sX, sY, sW, sH);
+    } else if (royalImg && royalImg.naturalWidth) {
+      octx.drawImage(royalImg, sX, sY, sW, sH);
+    }
+    octx.restore();
+
+    const inkColor = stampReady ? (inkLight ? INK_LIGHT : INK_DARK) : INK_DARK;
+    const textY = sY + textTop * k + shiftY * k;
+    const textX = cx + shiftX * k;
     octx.textAlign = 'center';
     octx.textBaseline = 'middle';
-    octx.font = `${Math.round(46 * scale)}px ${family}`;
-    octx.fillText(monogram, cx, cy + 4 * scale);
-    octx.font = `${Math.round(34 * scale)}px ${family}`;
-    octx.fillText(caption, cx, sh - 44 * scale);
+    octx.font = `${Math.round(sealFont * k)}px ${family}`;
+    octx.fillStyle = inkLight && stampReady ? 'rgba(40,10,8,0.55)' : 'rgba(255,255,255,0.85)';
+    octx.fillText(monogram, textX, textY + 1.2 * k);
+    octx.fillStyle = inkColor;
+    octx.fillText(monogram, textX, textY);
+
+    octx.fillStyle = INK_DARK;
+    octx.font = `${Math.round(CAPTION_SIZE * k)}px ${family}`;
+    octx.fillText(caption, cx, sh - CAPTION_BOTTOM * k);
 
     let pixels: Uint8ClampedArray;
     try {
@@ -439,17 +601,14 @@ export default function InviteExperience({
         const angle = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.9;
         const speed = 52 + Math.random() * 165 + dist * 0.24;
         dust.push({
-          x: px,
-          y: py,
+          x: px, y: py,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - 28 - Math.random() * 48,
           size: step,
           delay: (dist / maxDist) * 230 + Math.random() * 60,
           seed: Math.random() * Math.PI * 2,
           turb: 5 + Math.random() * 18,
-          r: pixels[idx],
-          g: pixels[idx + 1],
-          b: pixels[idx + 2],
+          r: pixels[idx], g: pixels[idx + 1], b: pixels[idx + 2],
         });
       }
     }
@@ -481,8 +640,8 @@ export default function InviteExperience({
     const loop = (now: number) => {
       const t = now - start;
       buf.fill(0);
-
       let alive = 0;
+
       for (let i = 0; i < dust.length; i += 1) {
         const p = dust[i];
         const lt = t - p.delay;
@@ -495,10 +654,10 @@ export default function InviteExperience({
           const life = 1 - Math.max(0, (lt - HOLD) / FADE);
           if (life <= 0) continue;
           alpha = life * life;
-          const k = lt / 1000;
-          const drag = (1 - Math.exp(-1.7 * k)) / 1.7;
-          px = p.x + p.vx * drag + Math.sin(k * 3.1 + p.seed) * p.turb;
-          py = p.y + p.vy * drag - 32 * k + Math.cos(k * 2.3 + p.seed) * p.turb * 0.55;
+          const kk = lt / 1000;
+          const drag = (1 - Math.exp(-1.7 * kk)) / 1.7;
+          px = p.x + p.vx * drag + Math.sin(kk * 3.1 + p.seed) * p.turb;
+          py = p.y + p.vy * drag - 32 * kk + Math.cos(kk * 2.3 + p.seed) * p.turb * 0.55;
           size = p.size * (0.5 + 0.5 * life);
         }
         alive += 1;
@@ -525,18 +684,15 @@ export default function InviteExperience({
           for (let xx = x0; xx < x1; xx += 1) {
             const da = buf[idx + 3];
             if (da === 0) {
-              buf[idx] = r;
-              buf[idx + 1] = g;
-              buf[idx + 2] = b;
-              buf[idx + 3] = a255;
+              buf[idx] = r; buf[idx + 1] = g; buf[idx + 2] = b; buf[idx + 3] = a255;
             } else {
               const dstA = da / 255;
               const outA = alpha + dstA * inv;
               const w = outA > 0 ? alpha / outA : 0;
-              const iw = 1 - w;
-              buf[idx] = r * w + buf[idx] * iw;
-              buf[idx + 1] = g * w + buf[idx + 1] * iw;
-              buf[idx + 2] = b * w + buf[idx + 2] * iw;
+              const iw2 = 1 - w;
+              buf[idx] = r * w + buf[idx] * iw2;
+              buf[idx + 1] = g * w + buf[idx + 1] * iw2;
+              buf[idx + 2] = b * w + buf[idx + 2] * iw2;
               buf[idx + 3] = outA * 255;
             }
             idx += 4;
@@ -547,9 +703,9 @@ export default function InviteExperience({
       ctx2.putImageData(frame, 0, 0);
 
       if (t < 320) {
-        const k = t / 320;
-        const glow = ctx2.createRadialGradient(originX * dpr, originY * dpr, 0, originX * dpr, originY * dpr, (140 + k * 200) * dpr);
-        glow.addColorStop(0, `rgba(255,246,226,${(0.5 * (1 - k)).toFixed(3)})`);
+        const kk = t / 320;
+        const glow = ctx2.createRadialGradient(originX * dpr, originY * dpr, 0, originX * dpr, originY * dpr, (140 + kk * 200) * dpr);
+        glow.addColorStop(0, `rgba(255,246,226,${(0.5 * (1 - kk)).toFixed(3)})`);
         glow.addColorStop(1, 'rgba(255,246,226,0)');
         ctx2.globalCompositeOperation = 'lighter';
         ctx2.fillStyle = glow;
@@ -569,7 +725,7 @@ export default function InviteExperience({
       }
     };
     raf.current = window.requestAnimationFrame(loop);
-  }, [phase, unlock, crumble, monogram, caption, paintReveal]);
+  }, [phase, unlock, crumble, monogram, caption, paintReveal, zoom, sealFont, sealW, sealH, textTop, shiftX, shiftY, stampReady, inkLight, shadowBlur, shadowDrop]);
 
   useEffect(() => {
     if (phase !== 'sealed') return;
@@ -609,6 +765,10 @@ export default function InviteExperience({
   };
 
   const revealed = phase === 'open';
+  const inkColor = stampReady ? (inkLight ? INK_LIGHT : INK_DARK) : INK_DARK;
+  const embossShadow = stampReady && inkLight
+    ? '0 1.5px 0 rgba(40,10,8,.55), 0 -1px 0 rgba(255,255,255,.12)'
+    : '0 1.5px 0 rgba(255,255,255,.85), 0 -1px 0 rgba(120,92,72,.2)';
 
   return (
     <>
@@ -651,18 +811,28 @@ export default function InviteExperience({
         <div role="dialog" aria-modal="true" aria-label="Откройте приглашение"
           className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
           style={{ background: 'linear-gradient(168deg,#f6ece1 0%,#ecdccd 55%,#e0cdbb 100%)' }}>
-          {SPARKS.map((spark, index) => (
-            <span key={index} className="zovi-du-spark pointer-events-none absolute text-white"
-              style={{ left: spark.left, top: spark.top, animationDelay: `${spark.delay}ms` }} aria-hidden="true">
-              <Spark size={spark.size} />
-            </span>
-          ))}
-
           <div ref={coverRef} className="relative h-[100dvh] w-full max-w-[520px] overflow-hidden">
-            <div className="absolute inset-0" style={{ backgroundImage: COVER_URL, backgroundSize: '100% 100%' }} />
+            <img
+              src={photoReady ? PHOTO_SRC : FALLBACK_DATA}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 h-full w-full object-cover"
+              style={{ transform: `scale(${zoom})`, transformOrigin: '50% 50%' }}
+            />
+
+            <div className="pointer-events-none absolute inset-0"
+              style={{ background: 'radial-gradient(ellipse at 50% 42%, rgba(255,252,245,.2) 0%, rgba(255,252,245,0) 52%, rgba(120,96,78,.16) 100%)' }} aria-hidden="true" />
+
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <span className="zovi-du-sheen absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent" aria-hidden="true" />
+              <span className="zovi-du-sheen absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/55 to-transparent" aria-hidden="true" />
             </div>
+
+            {SPARKS.map((spark, index) => (
+              <span key={index} className="zovi-du-spark pointer-events-none absolute text-white"
+                style={{ left: spark.left, top: spark.top, animationDelay: `${spark.delay}ms` }} aria-hidden="true">
+                <Spark size={spark.size} />
+              </span>
+            ))}
 
             <button type="button" autoFocus aria-label="Открыть конверт с приглашением"
               onClick={(event) => dissolve(event.clientX || window.innerWidth / 2, event.clientY || window.innerHeight / 2)}
@@ -674,34 +844,44 @@ export default function InviteExperience({
               }}
               className="zovi-du-hit absolute inset-0 h-full w-full cursor-pointer border-0 bg-transparent" />
 
-            <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-              <div className="zovi-du-breathe relative">
-                <span className="absolute -inset-4 rounded-full bg-white/55 blur-2xl" aria-hidden="true" />
-                <svg viewBox="0 0 150 190" className="relative h-[126px] w-[100px] drop-shadow-[0_10px_18px_rgba(150,124,102,.35)]">
-                  <defs>
-                    <radialGradient id="zovi-wax" cx="32%" cy="24%" r="78%">
-                      <stop offset="0%" stopColor="#fffdf8" /><stop offset="60%" stopColor="#f6ece1" /><stop offset="100%" stopColor="#e6d5c5" />
-                    </radialGradient>
-                  </defs>
-                  <ellipse cx="75" cy="95" rx="60" ry="78" fill="url(#zovi-wax)" />
-                  <ellipse cx="75" cy="95" rx="60" ry="78" fill="none" stroke="#ffffff" strokeWidth="2.4" opacity="0.95" />
-                  <ellipse cx="75" cy="95" rx="50" ry="67" fill="none" stroke={RELIEF_SHADOW} strokeWidth="1.1" opacity="0.6" />
-                  <ellipse cx="56" cy="64" rx="15" ry="7" fill="#ffffff" opacity="0.55" transform="rotate(-24 56 64)" />
-                  <g stroke={RELIEF_SHADOW} strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.75">
-                    <path d="M54 46 Q75 35 96 46" />
-                    <path d="M60 42 l-3 -5 M70 38 l-2 -6 M80 38 l2 -6 M90 42 l3 -5" />
-                    <path d="M54 144 Q75 155 96 144" />
-                    <path d="M60 148 l-3 5 M70 152 l-2 6 M80 152 l2 6 M90 148 l3 5" />
-                  </g>
-                  <text x="75" y="108" textAnchor="middle" fill={INK} style={{ fontFamily: 'var(--font-great-vibes)', fontSize: 46 }}>{monogram}</text>
-                </svg>
+            <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+              style={{ width: sealW, height: sealH }}>
+              <div className="zovi-du-breathe relative h-full w-full">
+                <span className="zovi-du-halo absolute rounded-full bg-white/55 blur-3xl" style={{ inset: Math.round(sealW * 0.06) }} aria-hidden="true" />
+                <img
+                  src={stampReady ? STAMP_SRC : ROYAL_DATA}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 h-full w-full"
+                  style={{ filter: `drop-shadow(0 ${shadowDrop}px ${shadowBlur}px rgba(120,92,72,.45))` }}
+                />
+                <span
+                  className="absolute left-0 right-0 text-center leading-none"
+                  style={{
+                    top: textTop + shiftY,
+                    marginLeft: shiftX,
+                    transform: 'translateY(-50%)',
+                    fontFamily: 'var(--font-great-vibes)',
+                    fontSize: sealFont,
+                    color: inkColor,
+                    textShadow: embossShadow,
+                  }}
+                >
+                  {monogram}
+                </span>
               </div>
             </div>
 
-            <div className="pointer-events-none absolute inset-x-0 bottom-9 flex flex-col items-center gap-1.5 px-6">
-              <p className="text-center text-3xl leading-tight sm:text-4xl"
-                style={{ fontFamily: 'var(--font-great-vibes)', color: INK, textShadow: '0 1px 0 rgba(255,255,255,.95)' }}>{caption}</p>
-              <span className="zovi-du-hint text-base text-[#b39a86]" aria-hidden="true">☝</span>
+            <div className="pointer-events-none absolute inset-x-0 flex flex-col items-center gap-1.5 px-6"
+              style={{ bottom: CAPTION_BOTTOM - 20 }}>
+              <p className="text-center leading-tight"
+                style={{
+                  fontFamily: 'var(--font-great-vibes)',
+                  fontSize: CAPTION_SIZE,
+                  color: INK_DARK,
+                  textShadow: '0 1px 0 rgba(255,255,255,.95), 0 2px 14px rgba(255,255,255,.7)',
+                }}>{caption}</p>
+              <span className="zovi-du-hint text-sm text-[#b39a86]" aria-hidden="true">☝</span>
             </div>
           </div>
         </div>
