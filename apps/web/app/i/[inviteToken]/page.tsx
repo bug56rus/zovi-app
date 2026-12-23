@@ -19,7 +19,7 @@ import { resolvePalette } from '../../lib/palettes';
 import { DEFAULT_TRACK_URL } from '../../lib/audio';
 import { coverCaption, absoluteCoverUrl } from '../../lib/covers';
 import RsvpCard from './RsvpCard';
-import { FormatCard, GiftsCard, PhotoGroupCard, TransferCard } from '../../components/invite/ExtraCards';
+import { ExtraSections } from '../../components/invite/ExtraCards';
 import type { RsvpGuest } from './RsvpSection';
 
 /**
@@ -429,14 +429,6 @@ export default async function InvitePage({ params }: Props) {
           />
         );
 
-      case 'format':
-        return <FormatCard value={content?.format} theme={theme} font={font} accent={palette.scroll[2]} kicker={heading?.kicker} title={heading?.title} />;
-      case 'gifts':
-        return <GiftsCard value={content?.gifts} theme={theme} font={font} accent={palette.scroll[2]} kicker={heading?.kicker} title={heading?.title} />;
-      case 'photoGroup':
-        return <PhotoGroupCard value={content?.photoGroup} theme={theme} font={font} accent={palette.scroll[2]} kicker={heading?.kicker} title={heading?.title} />;
-      case 'transfer':
-        return <TransferCard value={content?.transfer} theme={theme} font={font} accent={palette.scroll[2]} kicker={heading?.kicker} title={heading?.title} />;
       case 'rsvp':
         return (
           <RsvpCard
@@ -521,6 +513,7 @@ export default async function InvitePage({ params }: Props) {
             </a>
           </div>
         </div>
+      <ExtraSections content={content} theme={theme} font={font} accent={palette.scroll[2]} />
       </InviteExperience>
     </main>
   );

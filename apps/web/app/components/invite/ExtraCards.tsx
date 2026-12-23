@@ -367,3 +367,29 @@ export function TransferCard({ value, theme, font, accent, kicker, title }: Card
     </Section>
   );
 }
+
+
+export function ExtraSections({ content, theme, font, accent }: {
+  content: any;
+  theme: ThemeTokens;
+  font: string;
+  accent: string;
+}) {
+  const blocks: any[] = Array.isArray(content?.blocks) ? content.blocks : [];
+  const kinds = ['format', 'gifts', 'photoGroup', 'transfer'];
+  const rows = blocks
+    .filter((b) => b && kinds.includes(b.kind) && b.enabled === true)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  if (rows.length === 0) return null;
+  return (
+    <>
+      {rows.map((row) => {
+        const heading = { kicker: row.kicker, title: row.title };
+        if (row.kind === 'format') return <FormatCard key="format" value={content?.format} theme={theme} font={font} accent={accent} {...heading} />;
+        if (row.kind === 'gifts') return <GiftsCard key="gifts" value={content?.gifts} theme={theme} font={font} accent={accent} {...heading} />;
+        if (row.kind === 'photoGroup') return <PhotoGroupCard key="photoGroup" value={content?.photoGroup} theme={theme} font={font} accent={accent} {...heading} />;
+        return <TransferCard key="transfer" value={content?.transfer} theme={theme} font={font} accent={accent} {...heading} />;
+      })}
+    </>
+  );
+}
