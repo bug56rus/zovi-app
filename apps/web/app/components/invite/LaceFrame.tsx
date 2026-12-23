@@ -1,15 +1,17 @@
 'use client';
 
 /**
- * Кружевная кайма открытого конверта — постоянный фон приглашения.
- * Тиснение собрано из тёплой тени и белого рельефа, поэтому читается
- * и на айвори, и на глубоких палитрах. По бумаге медленно идёт блик,
- * на узлах кружева мерцают жемчужины. Кайма не перехватывает события.
+ * Кружевная карта открытого конверта — постоянный фон приглашения.
+ * По периметру тиснёная кайма с уголками, внутри — разреженный дамаск,
+ * который читается в промежутках между скроллящимися секциями.
+ * Кайма не перехватывает события, узор низкоконтрастный: текст остаётся главным.
  */
 export interface LaceFrameProps {
   accent: string;
   dark: boolean;
 }
+
+export const LACE_EDGE = 26;
 
 function vine(shadow: string, vertical: boolean): string {
   const leaves = [
@@ -76,6 +78,49 @@ function corner(shadow: string): string {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
+function damask(shadow: string): string {
+  const petal = (cx: number, cy: number, r: number, n: number) =>
+    Array.from({ length: n }, (_, i) =>
+      `<ellipse cx="${cx}" cy="${cy - r}" rx="${(r * 0.4).toFixed(2)}" ry="${(r * 0.8).toFixed(2)}" transform="rotate(${((360 / n) * i).toFixed(1)} ${cx} ${cy})"/>`,
+    ).join('');
+
+  const half = `
+    <path d="M4 -52 C20 -40 27 -22 24 -6 C22 4 14 8 8 3" fill="none"/>
+    <path d="M6 6 C34 2 56 18 60 42 C63 60 50 74 34 72 C22 70 16 60 20 51 C24 43 34 43 37 49" fill="none"/>
+    <path d="M24 -6 C36 -12 47 -9 51 -1 C54 6 50 12 44 12" fill="none"/>
+    <path d="M30 -34 C40 -40 50 -37 52 -29 C43 -24 34 -26 30 -34 Z"/>
+    <path d="M50 26 C62 20 72 25 72 34 C61 39 51 35 50 26 Z"/>
+    <path d="M14 62 C26 56 36 61 36 70 C25 75 15 71 14 62 Z"/>
+    <circle cx="70" cy="-16" r="1.7"/>
+    <circle cx="52" cy="-48" r="1.4"/>
+    <circle cx="12" cy="86" r="1.6"/>
+  `;
+
+  const motif = `
+    <g transform="translate(80 80)">
+      <g>${half}</g>
+      <g transform="scale(-1 1)">${half}</g>
+      <path d="M0 -74 C7 -56 8 -34 3 -14 C1 -7 -1 -7 -3 -14 C-8 -34 -7 -56 0 -74 Z"/>
+      <path d="M0 30 C6 46 6 66 0 82 C-6 66 -6 46 0 30 Z"/>
+      <circle cx="0" cy="12" r="7.5" fill="none"/>
+      <circle cx="0" cy="12" r="2.4"/>
+    </g>
+    <g opacity="0.85">
+      ${petal(0, 0, 13, 6)}${petal(160, 0, 13, 6)}${petal(0, 160, 13, 6)}${petal(160, 160, 13, 6)}
+    </g>
+    <path d="M0 80 Q22 80 34 70" fill="none" opacity="0.6"/>
+    <path d="M160 80 Q138 80 126 90" fill="none" opacity="0.6"/>
+    <path d="M80 0 Q80 22 70 34" fill="none" opacity="0.6"/>
+    <path d="M80 160 Q80 138 90 126" fill="none" opacity="0.6"/>
+  `;
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+    <g transform="translate(1.4 1.8)" opacity="0.42" fill="${shadow}" stroke="${shadow}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${motif}</g>
+    <g fill="#ffffff" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.9">${motif}</g>
+  </svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
 const GRAIN =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='150' height='150' filter='url(%23g)' opacity='.5'/%3E%3C/svg%3E\")";
 
@@ -105,10 +150,7 @@ const CSS = `
     50% { opacity: 1; transform: scale(1.08); }
   }
   .zovi-lf-pearl { animation: zovi-lf-pearl 5.4s ease-in-out infinite; }
-  @keyframes zovi-lf-bloom {
-    0%, 100% { opacity: .18; }
-    50% { opacity: .34; }
-  }
+  @keyframes zovi-lf-bloom { 0%, 100% { opacity: .18; } 50% { opacity: .34; } }
   .zovi-lf-bloom { animation: zovi-lf-bloom 11s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) {
     .zovi-lf-sheen, .zovi-lf-pearl, .zovi-lf-bloom { animation: none; }
@@ -121,6 +163,7 @@ export default function LaceFrame({ accent, dark }: LaceFrameProps) {
   const h = vine(shadow, false);
   const v = vine(shadow, true);
   const c = corner(shadow);
+  const field = damask(shadow);
   const hair = dark ? 'rgba(255,255,255,0.28)' : `${accent}66`;
   const press = dark ? 'rgba(0,0,0,0.42)' : `${accent}3a`;
   const pearlCore = dark ? '#ffffff' : '#fffaf6';
@@ -131,6 +174,17 @@ export default function LaceFrame({ accent, dark }: LaceFrameProps) {
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
 
       <div className="absolute inset-0 opacity-[0.14] mix-blend-multiply" style={{ backgroundImage: GRAIN }} />
+
+      <div
+        className="absolute"
+        style={{
+          inset: LACE_EDGE,
+          backgroundImage: field,
+          backgroundRepeat: 'repeat',
+          backgroundSize: '160px 160px',
+          opacity: dark ? 0.34 : 0.48,
+        }}
+      />
 
       <div
         className="zovi-lf-bloom absolute inset-x-0 top-0 h-[46%]"
@@ -186,8 +240,8 @@ export default function LaceFrame({ accent, dark }: LaceFrameProps) {
         );
       })}
 
-      <div className="absolute inset-[30px] border" style={{ borderColor: hair }} />
-      <div className="absolute inset-[34px] border opacity-60" style={{ borderColor: hair }} />
+      <div className="absolute border" style={{ inset: LACE_EDGE + 4, borderColor: hair }} />
+      <div className="absolute border opacity-60" style={{ inset: LACE_EDGE + 8, borderColor: hair }} />
     </div>
   );
 }

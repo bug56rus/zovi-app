@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ThemeTokens } from '../../lib/invite-ui';
-import LaceFrame from './LaceFrame';
+import LaceFrame, { LACE_EDGE } from './LaceFrame';
 
 /**
  * Обложка — фотография тиснёного конверта с настоящей сургучной печатью.
@@ -837,8 +837,15 @@ export default function InviteExperience({
           <div className={`absolute inset-0 ${theme.page} shadow-[0_0_90px_rgba(25,12,8,.6)]`} />
           <LaceFrame accent={accent ?? '#c9a9a0'} dark={Boolean(dark)} />
         </div>
-        <div ref={contentRef} className="relative z-10 min-h-[100dvh] px-6 sm:px-10"
-          style={{ opacity: revealed ? 1 : 0, transform: revealed ? 'none' : 'translateY(12px)' }}>
+        <div ref={contentRef} className="relative z-10 min-h-[100dvh]"
+          style={{
+            paddingLeft: 0,
+            paddingRight: 0,
+            paddingTop: LACE_EDGE,
+            paddingBottom: LACE_EDGE,
+            opacity: revealed ? 1 : 0,
+            transform: revealed ? 'none' : 'translateY(12px)',
+          }}>
           {children}
         </div>
       </div>
