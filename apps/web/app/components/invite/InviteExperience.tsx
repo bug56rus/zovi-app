@@ -6,11 +6,10 @@ import type { ThemeTokens } from '../../lib/invite-ui';
 import LaceFrame from './LaceFrame';
 
 /**
- * Обложка рассыпается в пыль: полотно с печатью и подписью снимается
- * в offscreen-canvas, каждый пиксель становится частицей, облако разлетается
- * волной от точки нажатия. Приглашение проявляется одновременно с рассеиванием,
- * поэтому пустого кадра нет. Композиция считается в typed array и выводится
- * одним putImageData — десятки тысяч частиц без просадки кадров.
+ * Начальный экран — тиснёный конверт из плотной айвори-бумаги: четыре
+ * фестончатые створки сходятся к центру, по ним барочный акантовый рельеф.
+ * Рельеф собран тремя проходами (тень, тело, блик), поэтому читается объём.
+ * По тапу полотно рассыпается в пыль, приглашение проявляется одновременно.
  */
 export interface InviteMusic {
   enabled: boolean;
@@ -38,113 +37,141 @@ export interface InviteExperienceProps {
   children: ReactNode;
 }
 
-const SHADE = '#c9a9a0';
-const INK = '#7d554e';
+const RELIEF_SHADOW = '#a8927f';
+const RELIEF_BODY = '#f6ece1';
+const INK = '#9c7f6d';
 
-function scallop(x1: number, y1: number, x2: number, y2: number, count: number, depth: number): string {
-  const dx = (x2 - x1) / count;
-  const dy = (y2 - y1) / count;
-  const nx = -(y2 - y1);
-  const ny = x2 - x1;
-  const len = Math.hypot(nx, ny) || 1;
-  const ux = (nx / len) * depth;
-  const uy = (ny / len) * depth;
+function arcs(points: number[][], sweep: number): string {
   let d = '';
-  for (let i = 0; i < count; i += 1) {
-    const sx = x1 + dx * i;
-    const sy = y1 + dy * i;
-    const ex = x1 + dx * (i + 1);
-    const ey = y1 + dy * (i + 1);
-    d += `Q${((sx + ex) / 2 + ux).toFixed(1)},${((sy + ey) / 2 + uy).toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+  for (let i = 1; i < points.length; i += 1) {
+    const [x0, y0] = points[i - 1];
+    const [x1, y1] = points[i];
+    const r = Math.hypot(x1 - x0, y1 - y0) * 0.58;
+    d += `A${r.toFixed(1)},${r.toFixed(1)} 0 0 ${sweep} ${x1},${y1}`;
   }
   return d;
 }
 
-function petals(cx: number, cy: number, r: number, n: number): string {
-  return Array.from({ length: n }, (_, i) =>
-    `<ellipse cx="${cx}" cy="${(cy - r).toFixed(2)}" rx="${(r * 0.42).toFixed(2)}" ry="${(r * 0.82).toFixed(2)}" transform="rotate(${((360 / n) * i).toFixed(1)} ${cx} ${cy})"/>`,
-  ).join('');
+const TOP_PTS = [[0, 148], [58, 214], [128, 254], [200, 330], [272, 254], [342, 214], [400, 148]];
+const BOTTOM_PTS = [[0, 632], [58, 566], [128, 526], [200, 450], [272, 526], [342, 566], [400, 632]];
+const LEFT_PTS = [[0, 118], [66, 182], [116, 262], [148, 390], [116, 518], [66, 598], [0, 662]];
+const RIGHT_PTS = [[400, 118], [334, 182], [284, 262], [252, 390], [284, 518], [334, 598], [400, 662]];
+
+const TOP_FLAP = `M0,0 L0,148 ${arcs(TOP_PTS, 1)} L400,0 Z`;
+const BOTTOM_FLAP = `M0,780 L0,632 ${arcs(BOTTOM_PTS, 0)} L400,780 Z`;
+const LEFT_FLAP = `M0,118 ${arcs(LEFT_PTS, 0)} L0,118 Z`;
+const RIGHT_FLAP = `M400,118 ${arcs(RIGHT_PTS, 1)} L400,118 Z`;
+
+const HALF_ORNAMENT = `
+  <path d="M4,-120 C22,-104 30,-84 26,-62 C24,-50 14,-44 8,-50"/>
+  <path d="M6,-52 C44,-58 76,-36 82,-2 C86,24 68,44 46,42 C28,40 20,26 26,14 C31,4 44,4 48,12"/>
+  <path d="M8,44 C38,52 60,74 58,100 C56,122 38,134 22,128 C8,122 6,108 14,100 C20,94 30,96 32,102"/>
+  <path d="M26,-62 C40,-70 54,-66 60,-54 C64,-46 60,-38 52,-38"/>
+  <path d="M82,-2 C96,-8 108,-2 110,10 C112,20 104,28 96,26"/>
+  <path d="M58,100 C72,104 82,116 80,128"/>
+  <path d="M34,-96 C46,-104 58,-100 60,-90 C50,-84 38,-86 34,-96 Z"/>
+  <path d="M64,20 C78,14 90,20 90,30 C78,36 66,32 64,20 Z"/>
+  <path d="M18,86 C30,80 42,86 42,96 C30,102 18,98 18,86 Z"/>
+  <path d="M12,-8 C24,-14 34,-10 36,-2 C26,4 16,2 12,-8 Z"/>
+  <path d="M96,-40 C106,-46 116,-42 118,-34 C108,-28 98,-30 96,-40 Z"/>
+  <circle cx="100" cy="-30" r="2"/>
+  <circle cx="70" cy="-70" r="1.6"/>
+  <circle cx="14" cy="120" r="1.8"/>
+  <circle cx="96" cy="60" r="1.6"/>
+  <circle cx="40" cy="-110" r="1.4"/>
+`;
+
+const CENTER_ORNAMENT = `
+  <path d="M0,-142 C10,-116 12,-88 4,-62 C1,-52 -1,-52 -4,-62 C-12,-88 -10,-116 0,-142 Z"/>
+  <path d="M0,52 C8,74 8,100 0,124 C-8,100 -8,74 0,52 Z"/>
+  <path d="M0,-34 C9,-26 9,-14 0,-6 C-9,-14 -9,-26 0,-34 Z"/>
+  <circle cx="0" cy="18" r="9"/>
+  <circle cx="0" cy="18" r="3.4"/>
+  <path d="M-16,-4 C-8,4 8,4 16,-4"/>
+  <path d="M-14,40 C-6,48 6,48 14,40"/>
+`;
+
+function relief(transform: string, opacity = 1): string {
+  return `
+    <g transform="${transform}" opacity="${opacity}">
+      <use href="#orn" fill="none" stroke="${RELIEF_SHADOW}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.5" transform="translate(2.2 2.8)" filter="url(#soft)"/>
+      <use href="#orn" fill="none" stroke="${RELIEF_BODY}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <use href="#orn" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.98" transform="translate(-1.5 -1.9)" filter="url(#crisp)"/>
+    </g>`;
 }
 
-const PEARLS = [
-  [44, 92, 4.4], [332, 70, 3.4], [96, 244, 3.8], [316, 296, 4.6],
-  [158, 146, 3], [254, 204, 3.6], [60, 368, 4], [346, 340, 3.2],
-  [116, 416, 3.6], [288, 300, 4.2], [212, 36, 3], [70, 180, 3.2],
-];
-
 function coverSvg(): string {
-  const top = `M0,0 L400,0 ${scallop(400, 0, 200, 392, 16, 10)} ${scallop(200, 392, 0, 0, 16, 10)} Z`;
-  const bottom = `M0,780 L400,780 ${scallop(400, 780, 200, 388, 16, -10)} ${scallop(200, 388, 0, 780, 16, -10)} Z`;
-
-  const rays = Array.from({ length: 170 }, (_, i) => {
-    const a = (Math.PI * 2 * i) / 170;
-    const x = 200 + Math.cos(a) * 620;
-    const y = 390 + Math.sin(a) * 620;
-    const light = i % 2 === 0;
-    return `<line x1="200" y1="390" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${light ? '#ffffff' : '#e4cfc6'}" stroke-width="${light ? 2.1 : 1.6}" opacity="${light ? 0.95 : 0.55}"/>`;
-  }).join('');
-
-  const pearlsTop = PEARLS.map(([x, y, r]) =>
-    `<circle cx="${x}" cy="${y + 1.5}" r="${r}" fill="${SHADE}" opacity="0.35"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#pearl)"/>`).join('');
-  const pearlsBottom = PEARLS.map(([x, y, r]) =>
-    `<circle cx="${x}" cy="${780 - y + 1.5}" r="${r}" fill="${SHADE}" opacity="0.35"/><circle cx="${x}" cy="${780 - y}" r="${r}" fill="url(#pearl)"/>`).join('');
-
-  const motif = `
-    <g transform="translate(52 52)">${petals(0, 0, 13, 8)}<circle cx="0" cy="0" r="5.4"/><circle cx="0" cy="0" r="2.1" fill="#ffffff"/></g>
-    ${petals(6, 6, 6, 5)}${petals(98, 98, 6, 5)}${petals(98, 6, 5, 5)}${petals(6, 98, 5, 5)}
-    <path d="M22 30 q14 -12 26 -5 q-12 14 -26 5 Z" fill="#ffffff" opacity="0.9"/>
-    <path d="M82 74 q-14 12 -26 5 q12 -14 26 -5 Z" fill="#ffffff" opacity="0.9"/>
-    <path d="M30 82 q12 14 5 26 q-14 -12 -5 -26 Z" fill="#ffffff" opacity="0.85"/>
-    <path d="M74 22 q-12 -14 -5 -26 q14 12 5 26 Z" fill="#ffffff" opacity="0.85"/>
-    <path d="M0 52 Q18 52 28 44" opacity="0.75"/><path d="M104 52 Q86 52 76 60" opacity="0.75"/>
-    <path d="M52 0 Q52 18 44 28" opacity="0.75"/><path d="M52 104 Q52 86 60 76" opacity="0.75"/>
-    <circle cx="26" cy="78" r="1.5" fill="#ffffff"/><circle cx="78" cy="26" r="1.5" fill="#ffffff"/>`;
-
-  const shadeMotif = `
-    <g transform="translate(52 52)">${petals(0, 0, 13, 8)}<circle cx="0" cy="0" r="5.4"/></g>
-    <path d="M22 30 q14 -12 26 -5 q-12 14 -26 5 Z" fill="${SHADE}"/>
-    <path d="M82 74 q-14 12 -26 5 q12 -14 26 -5 Z" fill="${SHADE}"/>
-    <path d="M30 82 q12 14 5 26 q-14 -12 -5 -26 Z" fill="${SHADE}"/>
-    <path d="M74 22 q-12 -14 -5 -26 q14 12 5 26 Z" fill="${SHADE}"/>`;
-
   return `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="780" viewBox="0 0 400 780" preserveAspectRatio="none">
   <defs>
-    <linearGradient id="paper" x1="0" y1="0" x2="0.35" y2="1">
-      <stop offset="0%" stop-color="#fffdfa"/><stop offset="52%" stop-color="#f9efe9"/><stop offset="100%" stop-color="#f0dfd8"/>
+    <linearGradient id="paperBase" x1="0.1" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#f3e8dc"/><stop offset="48%" stop-color="#ecdfd1"/><stop offset="100%" stop-color="#e3d3c3"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="50%" r="52%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    <linearGradient id="flapA" x1="0.2" y1="0" x2="0.7" y2="1">
+      <stop offset="0%" stop-color="#fdf7ef"/><stop offset="55%" stop-color="#f7ece0"/><stop offset="100%" stop-color="#efe1d2"/>
+    </linearGradient>
+    <linearGradient id="flapB" x1="0.8" y1="1" x2="0.3" y2="0">
+      <stop offset="0%" stop-color="#fdf7ef"/><stop offset="55%" stop-color="#f6ebdf"/><stop offset="100%" stop-color="#eee0d1"/>
+    </linearGradient>
+    <linearGradient id="flapC" x1="0" y1="0.2" x2="1" y2="0.8">
+      <stop offset="0%" stop-color="#fbf4ea"/><stop offset="60%" stop-color="#f4e8db"/><stop offset="100%" stop-color="#ecdccc"/>
+    </linearGradient>
+    <radialGradient id="centerGlow" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#fffaf2" stop-opacity="0.95"/><stop offset="100%" stop-color="#fffaf2" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="pearl" cx="34%" cy="30%" r="70%">
-      <stop offset="0%" stop-color="#ffffff"/><stop offset="55%" stop-color="#f7ede7"/><stop offset="100%" stop-color="#d9c3ba"/>
-    </radialGradient>
-    <pattern id="net" width="11" height="11" patternUnits="userSpaceOnUse">
-      <path d="M0 5.5 L5.5 0 L11 5.5 L5.5 11 Z" fill="none" stroke="#ffffff" stroke-width="0.65" opacity="0.6"/>
-    </pattern>
-    <pattern id="lace" width="104" height="104" patternUnits="userSpaceOnUse">
-      <g fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round">${motif}</g>
-    </pattern>
-    <pattern id="shade" width="104" height="104" patternUnits="userSpaceOnUse">
-      <g fill="none" stroke="${SHADE}" stroke-width="2.2" stroke-linecap="round" opacity="0.55">${shadeMotif}</g>
-    </pattern>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.3"/></filter>
+    <filter id="crisp" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="0.45"/></filter>
+    <filter id="flapShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#9a8271" flood-opacity="0.38"/>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="4" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <g id="half">${HALF_ORNAMENT}</g>
+    <g id="orn"><use href="#half"/><use href="#half" transform="scale(-1 1)"/>${CENTER_ORNAMENT}</g>
+    <clipPath id="clipTop"><path d="${TOP_FLAP}"/></clipPath>
+    <clipPath id="clipBottom"><path d="${BOTTOM_FLAP}"/></clipPath>
+    <clipPath id="clipLeft"><path d="${LEFT_FLAP}"/></clipPath>
+    <clipPath id="clipRight"><path d="${RIGHT_FLAP}"/></clipPath>
   </defs>
-  <rect width="400" height="780" fill="#f4e5dd"/>
-  <g>${rays}</g>
-  <rect width="400" height="780" fill="url(#glow)"/>
-  <g>
-    <path d="${top}" fill="url(#paper)"/><path d="${top}" fill="url(#net)"/>
-    <path d="${top}" fill="url(#shade)" transform="translate(1.7 2.1)"/><path d="${top}" fill="url(#lace)"/>
-    <path d="${top}" fill="none" stroke="#ffffff" stroke-width="2.8" opacity="0.95"/>
-    <path d="${top}" fill="none" stroke="${SHADE}" stroke-width="1" opacity="0.4" transform="translate(0 1.5)"/>
-    ${pearlsTop}
+
+  <rect width="400" height="780" fill="url(#paperBase)"/>
+  <rect width="400" height="780" fill="url(#centerGlow)"/>
+
+  <g filter="url(#flapShadow)"><path d="${LEFT_FLAP}" fill="url(#flapC)"/></g>
+  <g clip-path="url(#clipLeft)">
+    ${relief('translate(70 252) scale(0.6)')}
+    ${relief('translate(70 528) scale(0.6) rotate(180)')}
+    ${relief('translate(30 390) scale(0.42)', 0.85)}
   </g>
-  <g>
-    <path d="${bottom}" fill="url(#paper)"/><path d="${bottom}" fill="url(#net)"/>
-    <path d="${bottom}" fill="url(#shade)" transform="translate(1.7 2.1)"/><path d="${bottom}" fill="url(#lace)"/>
-    <path d="${bottom}" fill="none" stroke="#ffffff" stroke-width="2.8" opacity="0.95"/>
-    <path d="${bottom}" fill="none" stroke="${SHADE}" stroke-width="1" opacity="0.4" transform="translate(0 1.5)"/>
-    ${pearlsBottom}
+  <path d="${LEFT_FLAP}" fill="none" stroke="#fffdf8" stroke-width="2.2" opacity="0.9"/>
+
+  <g filter="url(#flapShadow)"><path d="${RIGHT_FLAP}" fill="url(#flapC)"/></g>
+  <g clip-path="url(#clipRight)">
+    ${relief('translate(330 252) scale(0.6)')}
+    ${relief('translate(330 528) scale(0.6) rotate(180)')}
+    ${relief('translate(370 390) scale(0.42)', 0.85)}
   </g>
+  <path d="${RIGHT_FLAP}" fill="none" stroke="#fffdf8" stroke-width="2.2" opacity="0.9"/>
+
+  <g filter="url(#flapShadow)"><path d="${TOP_FLAP}" fill="url(#flapA)"/></g>
+  <g clip-path="url(#clipTop)">
+    ${relief('translate(200 150) scale(1.02)')}
+    ${relief('translate(58 62) scale(0.5)', 0.9)}
+    ${relief('translate(342 62) scale(0.5)', 0.9)}
+  </g>
+  <path d="${TOP_FLAP}" fill="none" stroke="#fffdf8" stroke-width="2.4" opacity="0.95"/>
+
+  <g filter="url(#flapShadow)"><path d="${BOTTOM_FLAP}" fill="url(#flapB)"/></g>
+  <g clip-path="url(#clipBottom)">
+    ${relief('translate(200 630) scale(1.02) rotate(180)')}
+    ${relief('translate(58 718) scale(0.5) rotate(180)', 0.9)}
+    ${relief('translate(342 718) scale(0.5) rotate(180)', 0.9)}
+  </g>
+  <path d="${BOTTOM_FLAP}" fill="none" stroke="#fffdf8" stroke-width="2.4" opacity="0.95"/>
+
+  <rect width="400" height="780" filter="url(#grain)" opacity="0.13"/>
+  <rect width="400" height="780" fill="url(#centerGlow)" opacity="0.35"/>
 </svg>`;
 }
 
@@ -173,14 +200,14 @@ const CSS = `
   html::-webkit-scrollbar-thumb:hover { background: #b08d84; background-clip: content-box; }
   @keyframes zovi-paper-drift { 0% { transform: translate3d(-3%,-2%,0) scale(1.05); } 50% { transform: translate3d(3%,2%,0) scale(1.12); } 100% { transform: translate3d(-3%,-2%,0) scale(1.05); } }
   .zovi-paper-drift { animation: zovi-paper-drift 22s ease-in-out infinite; }
-  @keyframes zovi-du-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
-  .zovi-du-breathe { animation: zovi-du-breathe 4.4s ease-in-out infinite; }
-  @keyframes zovi-du-hint { 0%,100% { opacity: .5; transform: translateY(0); } 50% { opacity: 1; transform: translateY(5px); } }
+  @keyframes zovi-du-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+  .zovi-du-breathe { animation: zovi-du-breathe 4.6s ease-in-out infinite; }
+  @keyframes zovi-du-hint { 0%,100% { opacity: .45; transform: translateY(0); } 50% { opacity: 1; transform: translateY(5px); } }
   .zovi-du-hint { animation: zovi-du-hint 2.6s ease-in-out infinite; }
-  @keyframes zovi-du-sheen { 0% { transform: translateX(-130%) skewX(-15deg); opacity: 0; } 16% { opacity: .7; } 48% { opacity: 0; } 100% { transform: translateX(130%) skewX(-15deg); opacity: 0; } }
-  .zovi-du-sheen { animation: zovi-du-sheen 8.5s ease-in-out infinite; }
-  @keyframes zovi-du-twinkle { 0%,100% { opacity: .12; transform: scale(.7); } 50% { opacity: .9; transform: scale(1.2); } }
-  .zovi-du-spark { animation: zovi-du-twinkle 4.6s ease-in-out infinite; }
+  @keyframes zovi-du-sheen { 0% { transform: translateX(-130%) skewX(-15deg); opacity: 0; } 16% { opacity: .55; } 48% { opacity: 0; } 100% { transform: translateX(130%) skewX(-15deg); opacity: 0; } }
+  .zovi-du-sheen { animation: zovi-du-sheen 9s ease-in-out infinite; }
+  @keyframes zovi-du-twinkle { 0%,100% { opacity: .1; transform: scale(.7); } 50% { opacity: .8; transform: scale(1.2); } }
+  .zovi-du-spark { animation: zovi-du-twinkle 4.8s ease-in-out infinite; }
   .zovi-du-hit:focus-visible { outline: 3px solid rgba(160,120,110,.9); outline-offset: -8px; }
   @media (prefers-reduced-motion: reduce) {
     .zovi-paper-drift, .zovi-du-breathe, .zovi-du-hint, .zovi-du-sheen, .zovi-du-spark { animation: none; }
@@ -188,10 +215,10 @@ const CSS = `
 `;
 
 const SPARKS = [
-  { left: '10%', top: '16%', size: 10, delay: 0 },
-  { left: '86%', top: '22%', size: 13, delay: 800 },
-  { left: '18%', top: '74%', size: 9, delay: 1600 },
-  { left: '80%', top: '70%', size: 12, delay: 2400 },
+  { left: '12%', top: '18%', size: 9, delay: 0 },
+  { left: '84%', top: '24%', size: 12, delay: 900 },
+  { left: '20%', top: '72%', size: 8, delay: 1800 },
+  { left: '78%', top: '68%', size: 11, delay: 2700 },
 ];
 
 function Spark({ size }: { size: number }) {
@@ -227,10 +254,6 @@ export default function InviteExperience({
   const startedRef = useRef(false);
   const ctxRef = useRef<AudioContext | null>(null);
   const synthTimer = useRef<number | null>(null);
-
-  const later = useCallback((fn: () => void, ms: number) => {
-    timers.current.push(window.setTimeout(fn, ms));
-  }, []);
 
   useEffect(() => {
     const img = new Image();
@@ -367,29 +390,29 @@ export default function InviteExperience({
     const family = scriptFamily();
     const cx = sw / 2;
     const cy = sh / 2;
-    const sealW = 104 * scale;
-    const sealH = 132 * scale;
+    const sealW = 100 * scale;
+    const sealH = 126 * scale;
 
-    const wax = octx.createRadialGradient(cx - sealW * 0.16, cy - sealH * 0.22, sealW * 0.05, cx, cy, sealW * 0.72);
-    wax.addColorStop(0, '#fffdfa');
-    wax.addColorStop(0.58, '#f7e9e1');
-    wax.addColorStop(1, '#e2c8bd');
+    const wax = octx.createRadialGradient(cx - sealW * 0.18, cy - sealH * 0.24, sealW * 0.04, cx, cy, sealW * 0.74);
+    wax.addColorStop(0, '#fffdf8');
+    wax.addColorStop(0.6, '#f6ece1');
+    wax.addColorStop(1, '#e6d5c5');
     octx.beginPath();
     octx.ellipse(cx, cy, sealW / 2, sealH / 2, 0, 0, Math.PI * 2);
     octx.fillStyle = wax;
     octx.fill();
-    octx.lineWidth = Math.max(1, 2.4 * scale);
+    octx.lineWidth = Math.max(1, 2.2 * scale);
     octx.strokeStyle = 'rgba(255,255,255,0.95)';
     octx.stroke();
     octx.beginPath();
-    octx.ellipse(cx, cy, sealW * 0.42, sealH * 0.42, 0, 0, Math.PI * 2);
-    octx.lineWidth = Math.max(0.6, 1.2 * scale);
-    octx.strokeStyle = SHADE;
+    octx.ellipse(cx, cy, sealW * 0.4, sealH * 0.4, 0, 0, Math.PI * 2);
+    octx.lineWidth = Math.max(0.6, 1.1 * scale);
+    octx.strokeStyle = 'rgba(168,146,127,0.7)';
     octx.stroke();
     octx.fillStyle = INK;
     octx.textAlign = 'center';
     octx.textBaseline = 'middle';
-    octx.font = `${Math.round(48 * scale)}px ${family}`;
+    octx.font = `${Math.round(46 * scale)}px ${family}`;
     octx.fillText(monogram, cx, cy + 4 * scale);
     octx.font = `${Math.round(34 * scale)}px ${family}`;
     octx.fillText(caption, cx, sh - 44 * scale);
@@ -454,8 +477,6 @@ export default function InviteExperience({
     const start = performance.now();
     const HOLD = 170;
     const FADE = 880;
-    const REVEAL_START = 70;
-    const REVEAL_SPAN = 760;
 
     const loop = (now: number) => {
       const t = now - start;
@@ -536,7 +557,7 @@ export default function InviteExperience({
         ctx2.globalCompositeOperation = 'source-over';
       }
 
-      paintReveal((t - REVEAL_START) / REVEAL_SPAN);
+      paintReveal((t - 70) / 760);
 
       if (alive > 0 && t < 2400) {
         raf.current = window.requestAnimationFrame(loop);
@@ -601,7 +622,7 @@ export default function InviteExperience({
       {music.enabled ? (
         <button type="button" onClick={toggleSound} aria-pressed={!muted}
           aria-label={muted ? 'Включить звук' : 'Выключить звук'}
-          className="fixed bottom-5 right-5 z-[60] flex h-12 w-12 items-center justify-center rounded-full border border-white/60 bg-white/85 text-lg shadow-xl backdrop-blur-md transition hover:scale-105 active:scale-95">
+          className="fixed bottom-5 right-5 z-[60] flex h-12 w-12 items-center justify-center rounded-full border border-white/70 bg-white/85 text-lg shadow-xl backdrop-blur-md transition hover:scale-105 active:scale-95">
           <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span>
           <span className="sr-only">{synth ? 'Мелодия' : 'Музыка'}</span>
         </button>
@@ -614,20 +635,14 @@ export default function InviteExperience({
       </div>
 
       <div className="relative mx-auto w-full max-w-[480px]">
-        <div
-          ref={bgRef}
+        <div ref={bgRef}
           className="pointer-events-none fixed inset-y-0 left-1/2 z-0 w-full max-w-[480px] -translate-x-1/2"
-          style={{ opacity: revealed ? 1 : 0 }}
-          aria-hidden="true"
-        >
+          style={{ opacity: revealed ? 1 : 0 }} aria-hidden="true">
           <div className={`absolute inset-0 ${theme.page} shadow-[0_0_90px_rgba(25,12,8,.6)]`} />
           <LaceFrame accent={accent ?? '#c9a9a0'} dark={Boolean(dark)} />
         </div>
-        <div
-          ref={contentRef}
-          className="relative z-10 min-h-[100dvh] px-6 sm:px-10"
-          style={{ opacity: revealed ? 1 : 0, transform: revealed ? 'none' : 'translateY(12px)' }}
-        >
+        <div ref={contentRef} className="relative z-10 min-h-[100dvh] px-6 sm:px-10"
+          style={{ opacity: revealed ? 1 : 0, transform: revealed ? 'none' : 'translateY(12px)' }}>
           {children}
         </div>
       </div>
@@ -635,7 +650,7 @@ export default function InviteExperience({
       {phase === 'sealed' ? (
         <div role="dialog" aria-modal="true" aria-label="Откройте приглашение"
           className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
-          style={{ background: 'linear-gradient(168deg,#fdf7f3 0%,#f6e8e1 54%,#ecd7cf 100%)' }}>
+          style={{ background: 'linear-gradient(168deg,#f6ece1 0%,#ecdccd 55%,#e0cdbb 100%)' }}>
           {SPARKS.map((spark, index) => (
             <span key={index} className="zovi-du-spark pointer-events-none absolute text-white"
               style={{ left: spark.left, top: spark.top, animationDelay: `${spark.delay}ms` }} aria-hidden="true">
@@ -646,7 +661,7 @@ export default function InviteExperience({
           <div ref={coverRef} className="relative h-[100dvh] w-full max-w-[520px] overflow-hidden">
             <div className="absolute inset-0" style={{ backgroundImage: COVER_URL, backgroundSize: '100% 100%' }} />
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <span className="zovi-du-sheen absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent" aria-hidden="true" />
+              <span className="zovi-du-sheen absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent" aria-hidden="true" />
             </div>
 
             <button type="button" autoFocus aria-label="Открыть конверт с приглашением"
@@ -661,43 +676,39 @@ export default function InviteExperience({
 
             <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
               <div className="zovi-du-breathe relative">
-                <span className="absolute -inset-5 rounded-full bg-white/70 blur-2xl" aria-hidden="true" />
-                <svg viewBox="0 0 150 190" className="relative h-[132px] w-[104px] drop-shadow-[0_12px_20px_rgba(150,110,100,.4)]">
+                <span className="absolute -inset-4 rounded-full bg-white/55 blur-2xl" aria-hidden="true" />
+                <svg viewBox="0 0 150 190" className="relative h-[126px] w-[100px] drop-shadow-[0_10px_18px_rgba(150,124,102,.35)]">
                   <defs>
-                    <radialGradient id="zovi-wax" cx="34%" cy="26%" r="76%">
-                      <stop offset="0%" stopColor="#fffdfa" /><stop offset="58%" stopColor="#f7e9e1" /><stop offset="100%" stopColor="#e2c8bd" />
+                    <radialGradient id="zovi-wax" cx="32%" cy="24%" r="78%">
+                      <stop offset="0%" stopColor="#fffdf8" /><stop offset="60%" stopColor="#f6ece1" /><stop offset="100%" stopColor="#e6d5c5" />
                     </radialGradient>
                   </defs>
-                  <ellipse cx="75" cy="95" rx="62" ry="80" fill="url(#zovi-wax)" />
-                  <ellipse cx="75" cy="95" rx="62" ry="80" fill="none" stroke="#ffffff" strokeWidth="2.6" opacity="0.95" />
-                  <ellipse cx="75" cy="95" rx="52" ry="70" fill="none" stroke={SHADE} strokeWidth="1.2" opacity="0.6" />
-                  <ellipse cx="55" cy="62" rx="16" ry="8" fill="#ffffff" opacity="0.5" transform="rotate(-24 55 62)" />
-                  <g stroke={SHADE} strokeWidth="1.7" fill="none" strokeLinecap="round" opacity="0.9">
-                    <path d="M52 44 Q75 32 98 44" />
-                    <path d="M58 40 l-4 -6 M68 36 l-2 -7 M82 36 l2 -7 M92 40 l4 -6" />
-                    <path d="M52 146 Q75 158 98 146" />
-                    <path d="M58 150 l-4 6 M68 154 l-2 7 M82 154 l2 7 M92 150 l4 6" />
+                  <ellipse cx="75" cy="95" rx="60" ry="78" fill="url(#zovi-wax)" />
+                  <ellipse cx="75" cy="95" rx="60" ry="78" fill="none" stroke="#ffffff" strokeWidth="2.4" opacity="0.95" />
+                  <ellipse cx="75" cy="95" rx="50" ry="67" fill="none" stroke={RELIEF_SHADOW} strokeWidth="1.1" opacity="0.6" />
+                  <ellipse cx="56" cy="64" rx="15" ry="7" fill="#ffffff" opacity="0.55" transform="rotate(-24 56 64)" />
+                  <g stroke={RELIEF_SHADOW} strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.75">
+                    <path d="M54 46 Q75 35 96 46" />
+                    <path d="M60 42 l-3 -5 M70 38 l-2 -6 M80 38 l2 -6 M90 42 l3 -5" />
+                    <path d="M54 144 Q75 155 96 144" />
+                    <path d="M60 148 l-3 5 M70 152 l-2 6 M80 152 l2 6 M90 148 l3 5" />
                   </g>
-                  <text x="75" y="110" textAnchor="middle" fill={INK} style={{ fontFamily: 'var(--font-great-vibes)', fontSize: 48 }}>{monogram}</text>
+                  <text x="75" y="108" textAnchor="middle" fill={INK} style={{ fontFamily: 'var(--font-great-vibes)', fontSize: 46 }}>{monogram}</text>
                 </svg>
               </div>
             </div>
 
             <div className="pointer-events-none absolute inset-x-0 bottom-9 flex flex-col items-center gap-1.5 px-6">
               <p className="text-center text-3xl leading-tight sm:text-4xl"
-                style={{ fontFamily: 'var(--font-great-vibes)', color: INK, textShadow: '0 1px 0 rgba(255,255,255,.9)' }}>{caption}</p>
-              <span className="zovi-du-hint text-base text-[#a9827a]" aria-hidden="true">☝</span>
+                style={{ fontFamily: 'var(--font-great-vibes)', color: INK, textShadow: '0 1px 0 rgba(255,255,255,.95)' }}>{caption}</p>
+              <span className="zovi-du-hint text-base text-[#b39a86]" aria-hidden="true">☝</span>
             </div>
           </div>
         </div>
       ) : null}
 
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="pointer-events-none fixed z-50"
-        style={{ display: phase === 'cloud' ? 'block' : 'none', left: 0, top: 0 }}
-      />
+      <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed z-50"
+        style={{ display: phase === 'cloud' ? 'block' : 'none', left: 0, top: 0 }} />
     </>
   );
 }
