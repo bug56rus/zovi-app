@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import MainEditor from '../../../components/admin/MainEditor';
+import { FormatEditor, GiftsEditor, PhotoGroupEditor, TransferEditor } from '../../../components/admin/ExtraEditors';
 import TimingEditor from '../../../components/admin/TimingEditor';
 import DressCodeEditor from '../../../components/admin/DressCodeEditor';
 import MusicEditor from '../../../components/admin/MusicEditor';
@@ -34,7 +35,11 @@ interface ContentShape {
   outro: string;
   outroSignature: string;
   survey: SurveyValue;
-  music: MusicValue;
+  music: MusicValue;  format: { chips: string[]; note: string };
+  gifts: { chips: string[]; note: string; avoid: string[] };
+  photoGroup: { albumUrl: string; hashtag: string; note: string };
+  transfer: { meetPoint: string; departTime: string; returnTime: string; vehicle: string; note: string };
+
 }
 
 const SECTIONS = [
@@ -47,6 +52,10 @@ const SECTIONS = [
   { id: 'rsvp', label: 'Анкета гостя', icon: '✍️', hint: 'Вопросы и ответы' },
   { id: 'outro', label: 'Финал', icon: '✨', hint: 'Прощание и подпись' },
   { id: 'music', label: 'Музыка', icon: '🎵', hint: 'Трек и громкость' },
+  { id: 'format', label: 'Формат', icon: '🥂', hint: 'Как пройдёт вечер' },
+  { id: 'gifts', label: 'Подарки и цветы', icon: '🎁', hint: 'Пожелания гостям' },
+  { id: 'photoGroup', label: 'Фото-группа', icon: '📸', hint: 'Альбом и хештег' },
+  { id: 'transfer', label: 'Трансфер', icon: '🚌', hint: 'Точка сбора и рейсы' },
 ] as const;
 
 type SectionId = (typeof SECTIONS)[number]['id'];
@@ -123,6 +132,10 @@ function shape(source: Record<string, unknown>, legacy: Record<string, unknown>)
       volume: typeof music.volume === 'number' ? music.volume : 40,
       startAfterUnlock: music.startAfterUnlock !== false,
     } as unknown as MusicValue,
+    format: (source.format ?? { chips: [], note: '' }) as ContentShape['format'],
+    gifts: (source.gifts ?? { chips: [], note: '', avoid: [] }) as ContentShape['gifts'],
+    photoGroup: (source.photoGroup ?? { albumUrl: '', hashtag: '', note: '' }) as ContentShape['photoGroup'],
+    transfer: (source.transfer ?? { meetPoint: '', departTime: '', returnTime: '', vehicle: '', note: '' }) as ContentShape['transfer'],
   };
 }
 
@@ -133,6 +146,14 @@ function hasBody(c: ContentShape, id: string): boolean {
     case 'timing': return filled(c.timing);
     case 'dressCode': return filled(c.dressCode);
     case 'outro': return Boolean(c.outro.trim() || c.outroSignature.trim());
+    case 'format':
+      return <FormatEditor value={content.format} onChange={(format) => patch({ format })} />;
+    case 'gifts':
+      return <GiftsEditor value={content.gifts} onChange={(gifts) => patch({ gifts })} />;
+    case 'photoGroup':
+      return <PhotoGroupEditor value={content.photoGroup} onChange={(photoGroup) => patch({ photoGroup })} />;
+    case 'transfer':
+      return <TransferEditor value={content.transfer} onChange={(transfer) => patch({ transfer })} />;
     case 'music': return (c.music as unknown as { enabled?: boolean }).enabled === true;
     default: return true;
   }

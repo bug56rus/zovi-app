@@ -19,6 +19,7 @@ import { resolvePalette } from '../../lib/palettes';
 import { DEFAULT_TRACK_URL } from '../../lib/audio';
 import { coverCaption, absoluteCoverUrl } from '../../lib/covers';
 import RsvpCard from './RsvpCard';
+import { FormatCard, GiftsCard, PhotoGroupCard, TransferCard } from '../../components/invite/ExtraCards';
 import type { RsvpGuest } from './RsvpSection';
 
 /**
@@ -151,8 +152,7 @@ const IMPLEMENTED: ReadonlySet<string> = new Set([
   'dressCode',
   'countdown',
   'rsvp',
-  'outro',
-]);
+  'outro', 'format', 'gifts', 'photoGroup', 'transfer']);
 
 const NAV_LABELS: Record<string, string> = {
   greeting: 'Приглашение',
@@ -429,6 +429,14 @@ export default async function InvitePage({ params }: Props) {
           />
         );
 
+      case 'format':
+        return <FormatCard value={content?.format} theme={theme} font={font} accent={palette.scroll[2]} kicker={heading?.kicker} title={heading?.title} />;
+      case 'gifts':
+        return <GiftsCard value={content?.gifts} theme={theme} font={font} accent={palette.scroll[2]} kicker={heading?.kicker} title={heading?.title} />;
+      case 'photoGroup':
+        return <PhotoGroupCard value={content?.photoGroup} theme={theme} font={font} accent={palette.scroll[2]} kicker={heading?.kicker} title={heading?.title} />;
+      case 'transfer':
+        return <TransferCard value={content?.transfer} theme={theme} font={font} accent={palette.scroll[2]} kicker={heading?.kicker} title={heading?.title} />;
       case 'rsvp':
         return (
           <RsvpCard
