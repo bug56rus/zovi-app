@@ -282,8 +282,8 @@ export default function InviteExperience({
   const [phase, setPhase] = useState<'sealed' | 'cloud' | 'open'>(envelopeEnabled ? 'sealed' : 'open');
   const [muted, setMuted] = useState(false);
   const [synth, setSynth] = useState(false);
-  const [photoReady, setPhotoReady] = useState(false);
-  const [stampReady, setStampReady] = useState(false);
+  const [photoState, setPhotoState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [stampState, setStampState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [stampRatio, setStampRatio] = useState(1);
   const [inkLight, setInkLight] = useState(false);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
@@ -298,9 +298,9 @@ export default function InviteExperience({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const photoRef = useRef<HTMLImageElement | null>(null);
+  const photoDomRef = useRef<HTMLImageElement | null>(null);
+  const stampDomRef = useRef<HTMLImageElement | null>(null);
   const fallbackRef = useRef<HTMLImageElement | null>(null);
-  const stampRef = useRef<HTMLImageElement | null>(null);
   const royalRef = useRef<HTMLImageElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const raf = useRef<number | null>(null);
@@ -319,12 +319,6 @@ export default function InviteExperience({
   }, []);
 
   useEffect(() => {
-    const photo = new Image();
-    photo.decoding = 'async';
-    photo.onload = () => { photoRef.current = photo; setPhotoReady(true); };
-    photo.onerror = () => { photoRef.current = null; setPhotoReady(false); };
-    photo.src = PHOTO_SRC;
-
     const fallback = new Image();
     fallback.onload = () => { fallbackRef.current = fallback; };
     fallback.src = FALLBACK_DATA;
@@ -333,42 +327,69 @@ export default function InviteExperience({
     royal.onload = () => { royalRef.current = royal; };
     royal.src = ROYAL_DATA;
 
-    const stamp = new Image();
-    stamp.decoding = 'async';
-    stamp.onload = () => {
-      stampRef.current = stamp;
-      setStampRatio(stamp.naturalHeight / Math.max(1, stamp.naturalWidth));
-      setStampReady(true);
-      try {
-        const probe = document.createElement('canvas');
-        probe.width = 20;
-        probe.height = 20;
-        const pctx = probe.getContext('2d', { willReadFrequently: true });
-        if (pctx) {
-          const sw = stamp.naturalWidth;
-          const sh = stamp.naturalHeight;
-          pctx.drawImage(stamp, sw * 0.32, sh * 0.32, sw * 0.36, sh * 0.36, 0, 0, 20, 20);
-          const data = pctx.getImageData(0, 0, 20, 20).data;
-          let sum = 0;
-          let count = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            if (data[i + 3] < 40) continue;
-            sum += (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255;
-            count += 1;
-          }
-          setInkLight(count > 0 && sum / count < 0.55);
-        }
-      } catch { setInkLight(true); }
-    };
-    stamp.onerror = () => { stampRef.current = null; setStampReady(false); };
-    stamp.src = STAMP_SRC;
-
-    return () => {
-      photo.onload = null; photo.onerror = null;
-      fallback.onload = null; royal.onload = null;
-      stamp.onload = null; stamp.onerror = null;
-    };
+    return () => { fallback.onload = null; royal.onload = null; };
   }, []);
+
+  const onPhotoLoad = useCallback(() => setPhotoState('ready'), []);
+  const onPhotoError = useCallback(() => setPhotoState('error'), []);
+
+  const onStampLoad = useCallback((node: HTMLImageElement) => {
+    setStampRatio(node.naturalHeight / Math.max(1, node.naturalWidth));
+    setStampState('ready');
+    try {
+      const probe = document.createElement('canvas');
+      probe.width = 20;
+      probe.height = 20;
+      const pctx = probe.getContext('2d', { willReadFrequently: true });
+      if (!pctx) return;
+      const sw = node.naturalWidth;
+      const sh = node.naturalHeight;
+      pctx.drawImage(node, sw * 0.32, sh * 0.32, sw * 0.36, sh * 0.36, 0, 0, 20, 20);
+      const data = pctx.getImageData(0, 0, 20, 20).data;
+      let sum = 0;
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 40) continue;
+        sum += (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255;
+        count += 1;
+      }
+      setInkLight(count > 0 && sum / count < 0.55);
+    } catch { setInkLight(true); }
+  }, []);
+
+  const onStampError = useCallback(() => setStampState('error'), []);
+
+  const stampSyncedRef = useRef(false);
+
+  useEffect(() => {
+    const sync = () => {
+      const photo = photoDomRef.current;
+      if (photo && photo.complete) {
+        if (photo.naturalWidth > 0) setPhotoState((prev) => (prev === 'ready' ? prev : 'ready'));
+        else setPhotoState((prev) => (prev === 'error' ? prev : 'error'));
+      }
+      const stamp = stampDomRef.current;
+      if (stamp && stamp.complete) {
+        if (stamp.naturalWidth > 0) {
+          if (!stampSyncedRef.current) {
+            stampSyncedRef.current = true;
+            onStampLoad(stamp);
+          }
+        } else {
+          setStampState((prev) => (prev === 'error' ? prev : 'error'));
+        }
+      }
+    };
+    sync();
+    const a = window.setTimeout(sync, 100);
+    const b = window.setTimeout(sync, 450);
+    const c = window.setTimeout(sync, 1400);
+    return () => {
+      window.clearTimeout(a);
+      window.clearTimeout(b);
+      window.clearTimeout(c);
+    };
+  }, [onStampLoad]);
 
   useEffect(() => {
     const measureViewport = () => setViewportW(window.innerWidth);
@@ -381,9 +402,10 @@ export default function InviteExperience({
     };
   }, []);
 
+  const royalSeal = stampState === 'error';
   const sealW = Math.min(sealWidth, Math.round(viewportW * 0.86));
-  const sealH = stampReady ? Math.round(sealW * stampRatio) : Math.round(sealW * (SEAL_H / SEAL_W));
-  const textTop = stampReady ? sealH / 2 : sealH * (MEDAL_CY / SEAL_H);
+  const sealH = royalSeal ? Math.round(sealW * (SEAL_H / SEAL_W)) : Math.round(sealW * stampRatio);
+  const textTop = royalSeal ? sealH * (MEDAL_CY / SEAL_H) : sealH / 2;
   const shadowBlur = Math.round(sealW * 0.058);
   const shadowDrop = Math.round(sealW * 0.032);
 
@@ -394,8 +416,8 @@ export default function InviteExperience({
       const measure = document.createElement('canvas').getContext('2d');
       if (!measure) return;
       const family = scriptFamily();
-      const fieldW = sealW * (stampReady ? 0.5 : 0.62);
-      const fieldH = sealH * (stampReady ? 0.4 : 0.34);
+      const fieldW = sealW * (royalSeal ? 0.62 : 0.5);
+      const fieldH = sealH * (royalSeal ? 0.34 : 0.4);
       let size = Math.min(fieldH, sealW * 0.46);
       measure.font = `${size}px ${family}`;
       while (size > 18 && measure.measureText(monogram).width > fieldW) {
@@ -408,7 +430,7 @@ export default function InviteExperience({
     if (fonts?.ready) void fonts.ready.then(fit).catch(fit);
     else fit();
     return () => { alive = false; };
-  }, [monogram, sealW, sealH, stampReady, fontScale]);
+  }, [monogram, sealW, sealH, royalSeal, fontScale]);
 
   const context = useCallback((): AudioContext | null => {
     try {
@@ -513,7 +535,8 @@ export default function InviteExperience({
     const height = Math.max(1, Math.round(rect?.height ?? window.innerHeight));
     const left = rect?.left ?? 0;
     const top = rect?.top ?? 0;
-    const img = photoRef.current ?? fallbackRef.current;
+    const dom = photoDomRef.current;
+    const img = dom && dom.complete && dom.naturalWidth ? dom : fallbackRef.current;
     const canvas = canvasRef.current;
 
     if (reduce || !img || !img.naturalWidth || !canvas) { setPhase('open'); return; }
@@ -551,7 +574,8 @@ export default function InviteExperience({
     const sX = cx - sW / 2;
     const sY = cy - sH / 2;
 
-    const stampImg = stampRef.current;
+    const stampDom = stampDomRef.current;
+    const stampImg = stampDom && stampDom.complete && stampDom.naturalWidth ? stampDom : royalRef.current;
     const royalImg = royalRef.current;
     octx.save();
     octx.shadowColor = 'rgba(120,92,72,0.42)';
@@ -564,13 +588,13 @@ export default function InviteExperience({
     }
     octx.restore();
 
-    const inkColor = stampReady ? (inkLight ? INK_LIGHT : INK_DARK) : INK_DARK;
+    const inkColor = royalSeal ? INK_DARK : inkLight ? INK_LIGHT : INK_DARK;
     const textY = sY + textTop * k + shiftY * k;
     const textX = cx + shiftX * k;
     octx.textAlign = 'center';
     octx.textBaseline = 'middle';
     octx.font = `${Math.round(sealFont * k)}px ${family}`;
-    octx.fillStyle = inkLight && stampReady ? 'rgba(40,10,8,0.55)' : 'rgba(255,255,255,0.85)';
+    octx.fillStyle = inkLight && !royalSeal ? 'rgba(40,10,8,0.55)' : 'rgba(255,255,255,0.85)';
     octx.fillText(monogram, textX, textY + 1.2 * k);
     octx.fillStyle = inkColor;
     octx.fillText(monogram, textX, textY);
@@ -725,7 +749,19 @@ export default function InviteExperience({
       }
     };
     raf.current = window.requestAnimationFrame(loop);
-  }, [phase, unlock, crumble, monogram, caption, paintReveal, zoom, sealFont, sealW, sealH, textTop, shiftX, shiftY, stampReady, inkLight, shadowBlur, shadowDrop]);
+  }, [phase, unlock, crumble, monogram, caption, paintReveal, zoom, sealFont, sealW, sealH, textTop, shiftX, shiftY, royalSeal, inkLight, shadowBlur, shadowDrop]);
+
+  useEffect(() => {
+    if (phase !== 'sealed') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        dissolve(window.innerWidth / 2, window.innerHeight / 2);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, dissolve]);
 
   useEffect(() => {
     if (phase !== 'sealed') return;
@@ -765,8 +801,8 @@ export default function InviteExperience({
   };
 
   const revealed = phase === 'open';
-  const inkColor = stampReady ? (inkLight ? INK_LIGHT : INK_DARK) : INK_DARK;
-  const embossShadow = stampReady && inkLight
+  const inkColor = royalSeal ? INK_DARK : inkLight ? INK_LIGHT : INK_DARK;
+  const embossShadow = !royalSeal && inkLight
     ? '0 1.5px 0 rgba(40,10,8,.55), 0 -1px 0 rgba(255,255,255,.12)'
     : '0 1.5px 0 rgba(255,255,255,.85), 0 -1px 0 rgba(120,92,72,.2)';
 
@@ -813,11 +849,21 @@ export default function InviteExperience({
           style={{ background: 'linear-gradient(168deg,#f6ece1 0%,#ecdccd 55%,#e0cdbb 100%)' }}>
           <div ref={coverRef} className="relative h-[100dvh] w-full max-w-[520px] overflow-hidden">
             <img
-              src={photoReady ? PHOTO_SRC : FALLBACK_DATA}
+              ref={photoDomRef}
+              src={photoState === 'error' ? FALLBACK_DATA : PHOTO_SRC}
+              onLoad={onPhotoLoad}
+              onError={onPhotoError}
               alt=""
               aria-hidden="true"
+              decoding="async"
+              loading="eager"
               className="absolute inset-0 h-full w-full object-cover"
-              style={{ transform: `scale(${zoom})`, transformOrigin: '50% 50%' }}
+              style={{
+                transform: `scale(${zoom})`,
+                transformOrigin: '50% 50%',
+                opacity: photoState === 'loading' ? 0 : 1,
+                transition: 'opacity .32s ease',
+              }}
             />
 
             <div className="pointer-events-none absolute inset-0"
@@ -834,7 +880,7 @@ export default function InviteExperience({
               </span>
             ))}
 
-            <button type="button" autoFocus aria-label="Открыть конверт с приглашением"
+            <button type="button" aria-label="Открыть конверт с приглашением"
               onClick={(event) => dissolve(event.clientX || window.innerWidth / 2, event.clientY || window.innerHeight / 2)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
@@ -846,12 +892,20 @@ export default function InviteExperience({
 
             <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
               style={{ width: sealW, height: sealH }}>
-              <div className="zovi-du-breathe relative h-full w-full">
+              <div
+                className="zovi-du-breathe relative h-full w-full"
+                style={{ opacity: stampState === 'loading' ? 0 : 1, transition: 'opacity .32s ease' }}
+              >
                 <span className="zovi-du-halo absolute rounded-full bg-white/55 blur-3xl" style={{ inset: Math.round(sealW * 0.06) }} aria-hidden="true" />
                 <img
-                  src={stampReady ? STAMP_SRC : ROYAL_DATA}
+                  ref={stampDomRef}
+                  src={royalSeal ? ROYAL_DATA : STAMP_SRC}
+                  onLoad={(event) => onStampLoad(event.currentTarget)}
+                  onError={onStampError}
                   alt=""
                   aria-hidden="true"
+                  decoding="async"
+                  loading="eager"
                   className="absolute inset-0 h-full w-full"
                   style={{ filter: `drop-shadow(0 ${shadowDrop}px ${shadowBlur}px rgba(120,92,72,.45))` }}
                 />
@@ -873,7 +927,11 @@ export default function InviteExperience({
             </div>
 
             <div className="pointer-events-none absolute inset-x-0 flex flex-col items-center gap-1.5 px-6"
-              style={{ bottom: CAPTION_BOTTOM - 20 }}>
+              style={{
+                bottom: CAPTION_BOTTOM - 20,
+                opacity: photoState === 'loading' ? 0 : 1,
+                transition: 'opacity .32s ease',
+              }}>
               <p className="text-center leading-tight"
                 style={{
                   fontFamily: 'var(--font-great-vibes)',
