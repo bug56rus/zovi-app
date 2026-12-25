@@ -19,7 +19,7 @@ import { resolvePalette } from '../../lib/palettes';
 import { DEFAULT_TRACK_URL } from '../../lib/audio';
 import { coverCaption, absoluteCoverUrl } from '../../lib/covers';
 import RsvpCard from './RsvpCard';
-import { ExtraSections } from '../../components/invite/ExtraCards';
+import { ExtraSections , FormatCard, GiftsCard, PhotoGroupCard, TransferCard} from '../../components/invite/ExtraCards';
 import type { RsvpGuest } from './RsvpSection';
 
 /**
@@ -333,6 +333,16 @@ export default async function InvitePage({ params }: Props) {
       case 'calendar':
       case 'countdown':
         return hasDate;
+      case 'format':
+        return Array.isArray(content?.format?.chips) && content.format.chips.length > 0 || Boolean(content?.format?.note?.trim());
+      case 'gifts':
+        return Array.isArray(content?.gifts?.chips) && content.gifts.chips.length > 0 || Boolean(content?.gifts?.note?.trim()) || (Array.isArray(content?.gifts?.avoid) && content.gifts.avoid.length > 0);
+      case 'photoGroup':
+        return Boolean(content?.photoGroup?.albumUrl?.trim() || content?.photoGroup?.hashtag?.trim() || content?.photoGroup?.note?.trim());
+      case 'transfer':
+        return Boolean(content?.transfer?.meetPoint?.trim() || content?.transfer?.departTime?.trim() || content?.transfer?.returnTime?.trim() || content?.transfer?.vehicle?.trim() || content?.transfer?.note?.trim());
+      case 'music':
+        return content?.music?.enabled === true;
       default:
         return true;
     }
@@ -458,12 +468,64 @@ export default async function InvitePage({ params }: Props) {
           />
         );
 
+      case 'format':
+        return (
+          <FormatCard
+            value={content?.format}
+            theme={theme}
+            font={font}
+            accent={palette.scroll[2]}
+            {...heading}
+          />
+        );
+
+      case 'gifts':
+        return (
+          <GiftsCard
+            value={content?.gifts}
+            theme={theme}
+            font={font}
+            accent={palette.scroll[2]}
+            {...heading}
+          />
+        );
+
+      case 'photoGroup':
+        return (
+          <PhotoGroupCard
+            value={content?.photoGroup}
+            theme={theme}
+            font={font}
+            accent={palette.scroll[2]}
+            {...heading}
+          />
+        );
+
+      case 'transfer':
+        return (
+          <TransferCard
+            value={content?.transfer}
+            theme={theme}
+            font={font}
+            accent={palette.scroll[2]}
+            {...heading}
+          />
+        );
+
+      case 'music':
+        return null; // музыка управляется через InviteExperience, не рендерится как секция
+
       default:
         return null;
     }
   };
 
-  const sections = ordered.map((block) => ({ id: block.kind, node: renderBlock(block) }));
+  // Countdown всегда внизу, остальные по порядку из админки
+  const countdownBlock = ordered.find((b) => b.kind === 'countdown');
+  const otherBlocks = ordered.filter((b) => b.kind !== 'countdown');
+  const finalOrdered = countdownBlock ? [...otherBlocks, countdownBlock] : otherBlocks;
+
+  const sections = finalOrdered.map((block) => ({ id: block.kind, node: renderBlock(block) }));
   const nav: NavSection[] = sections.map((section) => ({
     id: section.id,
     label: NAV_LABELS[section.id] ?? section.id,
@@ -513,8 +575,7 @@ export default async function InvitePage({ params }: Props) {
             </a>
           </div>
         </div>
-      <ExtraSections content={content} theme={theme} font={font} accent={palette.scroll[2]} />
-      </InviteExperience>
+</InviteExperience>
     </main>
   );
 }
