@@ -342,7 +342,7 @@ export default async function InvitePage({ params }: Props) {
       case 'transfer':
         return Boolean(content?.transfer?.meetPoint?.trim() || content?.transfer?.departTime?.trim() || content?.transfer?.returnTime?.trim() || content?.transfer?.vehicle?.trim() || content?.transfer?.note?.trim());
       case 'music':
-        return content?.music?.enabled === true;
+        return content?.music?.enabled === true || (typeof content?.music?.volume === 'number' && content.music.volume > 0) || Boolean(content?.music?.customUrl?.trim()) || Boolean(content?.music?.trackId?.trim());
       default:
         return true;
     }
