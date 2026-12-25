@@ -286,6 +286,48 @@ export interface DressCodeContent {
   menLooks: string[];
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Gifts                                                               */
+/* ------------------------------------------------------------------ */
+
+export interface GiftsContent {
+  chips: string[];
+  note: string;
+  avoid: string[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Transfer                                                            */
+/* ------------------------------------------------------------------ */
+
+export interface TransferContent {
+  meetPoint: string;
+  departTime: string;
+  returnTime: string;
+  vehicle: string;
+  note: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Format                                                              */
+/* ------------------------------------------------------------------ */
+
+export interface FormatContent {
+  chips: string[];
+  note: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Photo Group                                                         */
+/* ------------------------------------------------------------------ */
+
+export interface PhotoGroupContent {
+  albumUrl: string;
+  hashtag: string;
+  note: string;
+}
+
 /* ------------------------------------------------------------------ */
 /* Music (global floating player, not a scroll section)                */
 /* ------------------------------------------------------------------ */
@@ -352,11 +394,10 @@ export interface EventContent {
   venue: VenueContent;
   timing: TimingItem[];
   dressCode: DressCodeContent;
-  gifts: string;
-  formatNote: string;
-  transfer: string;
-  photoGroupUrl: string;
-  photoGroupText: string;
+  gifts: GiftsContent;
+  format: FormatContent;
+  transfer: TransferContent;
+  photoGroup: PhotoGroupContent;
   outro: string;
   outroSignature: string;
   music: MusicContent;
@@ -618,7 +659,7 @@ export function normalizeContent(raw: unknown): EventContent {
   const music = asRecord(record.music);
   const survey = asRecord(record.survey);
 
-  return {
+  return { ...(raw as any),
     schemaVersion: CONTENT_SCHEMA_VERSION,
     blocks: normalizeBlocks(record.blocks, base.blocks),
     greeting: readString(record.greeting, base.greeting),
@@ -644,11 +685,35 @@ export function normalizeContent(raw: unknown): EventContent {
           menLooks: readStringArray(dress.menLooks, 8),
         }
       : base.dressCode,
-    gifts: readString(record.gifts, ''),
-    formatNote: readString(record.formatNote, ''),
-    transfer: readString(record.transfer, ''),
-    photoGroupUrl: readString(record.photoGroupUrl, ''),
-    photoGroupText: readString(record.photoGroupText, ''),
+    gifts: asRecord(record.gifts)
+      ? {
+          chips: readStringArray((record.gifts as any).chips, 20),
+          note: readString((record.gifts as any).note, ''),
+          avoid: readStringArray((record.gifts as any).avoid, 20),
+        }
+      : base.gifts,
+    format: asRecord(record.format)
+      ? {
+          chips: readStringArray((record.format as any).chips, 20),
+          note: readString((record.format as any).note, ''),
+        }
+      : base.format,
+    transfer: asRecord(record.transfer)
+      ? {
+          meetPoint: readString((record.transfer as any).meetPoint, ''),
+          departTime: readString((record.transfer as any).departTime, ''),
+          returnTime: readString((record.transfer as any).returnTime, ''),
+          vehicle: readString((record.transfer as any).vehicle, ''),
+          note: readString((record.transfer as any).note, ''),
+        }
+      : base.transfer,
+    photoGroup: asRecord(record.photoGroup)
+      ? {
+          albumUrl: readString((record.photoGroup as any).albumUrl, ''),
+          hashtag: readString((record.photoGroup as any).hashtag, ''),
+          note: readString((record.photoGroup as any).note, ''),
+        }
+      : base.photoGroup,
     outro: readString(record.outro, ''),
     outroSignature: readString(record.outroSignature, ''),
     music: music
